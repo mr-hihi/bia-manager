@@ -1,0 +1,11 @@
+.env
+.env.*
+!.env.example
+node_modules/
+.claude/tmp/
+.claude/settings.local.json
+.DS_Store
+target/
+dist/
+crates/web/dist/
+.data/

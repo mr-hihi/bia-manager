@@ -1,0 +1,1149 @@
+{
+  "club": {
+    "name": "Quán Bi-a",
+    "hotline": "",
+    "address": "",
+    "business_day_start": "08:00",
+    "business_day_end": "08:00",
+    "paper": "K80",
+    "vat_game_percent": 0,
+    "vat_product_percent": 0,
+    "service_fee_game_percent": 0,
+    "service_fee_product_percent": 0,
+    "flags": {
+      "Show_Print_Category": false,
+      "Allow_Print_Temp": false,
+      "Is_Enabled_Discount": false,
+      "Is_Enable_QR_Window": false,
+      "Is_Enable_QR_Print": false,
+      "Is_Print_Before_Payment": false,
+      "Use_Finger_Printer": false,
+      "Allow_Discount_Game": true,
+      "Allow_Discount_Product": true,
+      "Allow_Minus_Product": false,
+      "Roud_Up_Over_1_Cents": true,
+      "Is_Use_Cleaning": false,
+      "Is_Display_Note": false,
+      "Is_Total_Money_Not_Round": false,
+      "Is_Allow_Input_Customer": true,
+      "Is_Return_Product": true,
+      "Is_Minus_Input_Money": true,
+      "Is_Display_QR2": false,
+      "Is_Display_No_Print": false,
+      "Is_POS_VAT": false,
+      "Merge_Discounts": false
+    }
+  },
+  "table_types": [
+    {
+      "id": 1,
+      "name": "Bàn lỗ"
+    },
+    {
+      "id": 2,
+      "name": "Bàn 3 băng"
+    },
+    {
+      "id": 3,
+      "name": "Bàn Trà - Nước"
+    }
+  ],
+  "tables": [
+    {
+      "id": 1,
+      "name": "Bàn 1",
+      "type_id": 1,
+      "price_per_minute": 950,
+      "background_color": "#2F8F9D"
+    },
+    {
+      "id": 2,
+      "name": "Bàn 2",
+      "type_id": 1,
+      "price_per_minute": 950,
+      "background_color": "#2F8F9D"
+    },
+    {
+      "id": 3,
+      "name": "Bàn 3",
+      "type_id": 1,
+      "price_per_minute": 950,
+      "background_color": "#2F8F9D"
+    },
+    {
+      "id": 4,
+      "name": "Bàn 4",
+      "type_id": 1,
+      "price_per_minute": 950,
+      "background_color": "#2F8F9D"
+    },
+    {
+      "id": 5,
+      "name": "Bàn 5",
+      "type_id": 1,
+      "price_per_minute": 950,
+      "background_color": "#2F8F9D"
+    },
+    {
+      "id": 6,
+      "name": "Bàn 6",
+      "type_id": 1,
+      "price_per_minute": 950,
+      "background_color": "#2F8F9D"
+    },
+    {
+      "id": 7,
+      "name": "Bàn trà",
+      "type_id": 3,
+      "price_per_minute": 1,
+      "background_color": "#2F8F9D"
+    }
+  ],
+  "price_bands": [
+    {
+      "id": 1,
+      "table_type_id": 1,
+      "start": "08:00",
+      "end": "12:00",
+      "price_per_minute": 500,
+      "days": [
+        "mon",
+        "tue",
+        "wed",
+        "thu",
+        "fri",
+        "sat",
+        "sun"
+      ]
+    }
+  ],
+  "categories": [
+    {
+      "id": 1,
+      "name": "Nước Ngọt"
+    },
+    {
+      "id": 2,
+      "name": "Trà - Cà phê"
+    },
+    {
+      "id": 3,
+      "name": "Đồ Ăn"
+    },
+    {
+      "id": 4,
+      "name": "Phục vụ"
+    }
+  ],
+  "units": [
+    {
+      "id": 1,
+      "name": "Lon"
+    },
+    {
+      "id": 2,
+      "name": "Chai"
+    },
+    {
+      "id": 3,
+      "name": "Cốc"
+    },
+    {
+      "id": 4,
+      "name": "Gói"
+    },
+    {
+      "id": 5,
+      "name": "Bát"
+    },
+    {
+      "id": 6,
+      "name": "Cái"
+    },
+    {
+      "id": 7,
+      "name": "Lần"
+    }
+  ],
+  "products": [
+    {
+      "id": 1,
+      "name": "Nước tăng lực",
+      "category_id": 1,
+      "unit": "Lon",
+      "price": 40000,
+      "cost_price": 0,
+      "vat_percent": null,
+      "special_price": null,
+      "print_area": "Bar",
+      "stock_at_capture": 24
+    },
+    {
+      "id": 2,
+      "name": "Nước suối",
+      "category_id": 1,
+      "unit": "Chai",
+      "price": 10000,
+      "cost_price": 0,
+      "vat_percent": null,
+      "special_price": null,
+      "print_area": "Bar",
+      "stock_at_capture": 24
+    },
+    {
+      "id": 3,
+      "name": "Trà thái",
+      "category_id": 2,
+      "unit": "Cốc",
+      "price": 20000,
+      "cost_price": 0,
+      "vat_percent": null,
+      "special_price": null,
+      "print_area": "Bar",
+      "stock_at_capture": 0
+    },
+    {
+      "id": 4,
+      "name": "Trà đá",
+      "category_id": 2,
+      "unit": "Cốc",
+      "price": 5000,
+      "cost_price": 0,
+      "vat_percent": null,
+      "special_price": null,
+      "print_area": "Bar",
+      "stock_at_capture": 0
+    },
+    {
+      "id": 5,
+      "name": "Cà phê đen",
+      "category_id": 2,
+      "unit": "Cốc",
+      "price": 25000,
+      "cost_price": 0,
+      "vat_percent": null,
+      "special_price": null,
+      "print_area": "Bar",
+      "stock_at_capture": 0
+    },
+    {
+      "id": 6,
+      "name": "Bánh quy",
+      "category_id": 3,
+      "unit": "Gói",
+      "price": 30000,
+      "cost_price": 0,
+      "vat_percent": null,
+      "special_price": null,
+      "print_area": "Bar",
+      "stock_at_capture": 12
+    },
+    {
+      "id": 7,
+      "name": "Mì tôm",
+      "category_id": 3,
+      "unit": "Bát",
+      "price": 25000,
+      "cost_price": 0,
+      "vat_percent": null,
+      "special_price": null,
+      "print_area": "Bếp",
+      "stock_at_capture": 0
+    },
+    {
+      "id": 8,
+      "name": "Thuê gậy",
+      "category_id": 4,
+      "unit": "Lần",
+      "price": 20000,
+      "cost_price": 0,
+      "vat_percent": null,
+      "special_price": null,
+      "print_area": "Bar",
+      "stock_at_capture": 0
+    },
+    {
+      "id": 9,
+      "name": "Khăn lạnh",
+      "category_id": 0,
+      "unit": "Cái",
+      "price": 5000,
+      "cost_price": 0,
+      "vat_percent": null,
+      "special_price": null,
+      "print_area": "Bar",
+      "stock_at_capture": 0
+    }
+  ],
+  "inventories": [
+    {
+      "id": 0,
+      "name": "Kho Bar/Thu Ngân"
+    },
+    {
+      "id": 1,
+      "name": "Kho Bếp"
+    }
+  ],
+  "promotions": [
+    {
+      "id": 1,
+      "name": "Học Sinh",
+      "type_id": 1,
+      "start": "2024-01-01 08:00",
+      "end": "2029-12-31 06:00",
+      "discount_game": 10,
+      "discount_product": null,
+      "category_ids": []
+    }
+  ],
+  "roles": [
+    {
+      "id": 1,
+      "name": "Giám đốc",
+      "is_director": true,
+      "permission_codes": [
+        "BANHANG.XEM",
+        "BANHANG.MOBAN",
+        "BANHANG.TAMDUNG",
+        "BANHANG.DUNGBAN",
+        "BANHANG.THEMMON",
+        "BANHANG.TRADO",
+        "BANHANG.CHUYENBAN",
+        "BANHANG.DOIGIO",
+        "BANHANG.GIAMGIA",
+        "BANHANG.SUKIEN",
+        "BANHANG.VOUCHER",
+        "BANHANG.GANKHACH",
+        "BANHANG.THANHTOAN",
+        "BANHANG.THANHTOAN_KHONGIN",
+        "BANHANG.THANHTOAN_CK",
+        "BANHANG.INLAI",
+        "BANHANG.XOAGAME",
+        "BANHANG.DEN",
+        "BANHANG.CHOTCA",
+        "DOANHTHU.XEM",
+        "DOANHTHU.XOAHD",
+        "DOANHTHU.XOATATCA",
+        "HANGHOA.DONVI",
+        "HANGHOA.NHACUNGCAP",
+        "HANGHOA.NHAPKHO.XEM",
+        "HANGHOA.NHAPKHO.THEM",
+        "HANGHOA.NHAPKHO.SUA",
+        "HANGHOA.NHAPKHO.XOA",
+        "HANGHOA.XUATKHO.XEM",
+        "HANGHOA.XUATKHO.THEM",
+        "HANGHOA.XUATKHO.SUA",
+        "HANGHOA.XUATKHO.XOA",
+        "HANGHOA.KIEMKHO.XEM",
+        "HANGHOA.KIEMKHO.TAO",
+        "HANGHOA.KIEMKHO.DIEUCHINH",
+        "THUCDON.DONVI",
+        "THUCDON.DANHMUC",
+        "THUCDON.SANPHAM.XEM",
+        "THUCDON.SANPHAM.SUA",
+        "THUCDON.SANPHAM.XOA",
+        "THUCDON.SANPHAM.GIA",
+        "THUCDON.NGUYENLIEU",
+        "KHACHHANG.XEM",
+        "KHACHHANG.SUA",
+        "KHACHHANG.XOA",
+        "KHACHHANG.UUDAI",
+        "KHACHHANG.THE.BAN",
+        "KHACHHANG.THE.SUA",
+        "KHACHHANG.THE.XOA",
+        "KHACHHANG.THETAP.BAN",
+        "KHACHHANG.THETAP.SUA",
+        "KHACHHANG.THETAP.XOA",
+        "KHACHHANG.THETAP.LICHSU",
+        "KHACHHANG.CHIENDICH.XEM",
+        "KHACHHANG.CHIENDICH.SUA",
+        "KHACHHANG.CHIENDICH.XOA",
+        "KHACHHANG.TICHDIEM.XEM",
+        "KHACHHANG.TICHDIEM.CAIDAT",
+        "KHACHHANG.TICHDIEM.DIEM",
+        "KHACHHANG.TICHDIEM.LIENKET",
+        "KHACHHANG.QUATANG.SUA",
+        "KHACHHANG.QUATANG.XOA",
+        "KHACHHANG.QUATANG.GIAO",
+        "KHACHHANG.QUATANG.HUY",
+        "KHACHHANG.CHECKIN.SUA",
+        "KHACHHANG.DUTHUONG.SUA",
+        "KHACHHANG.DUTHUONG.QUAY",
+        "KHACHHANG.VONGQUAY.SUA",
+        "BANHANG.DATBAN.XEM",
+        "BANHANG.DATBAN.XULY",
+        "BANHANG.DATBAN.CAIDAT",
+        "KHACHHANG.ZALO.XEM",
+        "KHACHHANG.ZALO.CAIDAT",
+        "KHACHHANG.ZALO.GUI",
+        "CAIDAT.LOAIBAN",
+        "CAIDAT.BAN",
+        "CAIDAT.GIAGIO",
+        "CAIDAT.COM",
+        "CAIDAT.GIAMGIA",
+        "CAIDAT.COMBO",
+        "CAIDAT.THONGTIN",
+        "CAIDAT.THE",
+        "CAIDAT.THETAP",
+        "CAIDAT.THUE",
+        "CAIDAT.PHANQUYEN",
+        "NHANVIEN.XEM",
+        "NHANVIEN.THEM",
+        "NHANVIEN.SUA",
+        "NHANVIEN.XOA",
+        "NHANVIEN.DOIVAITRO",
+        "NHANVIEN.DOIMATKHAU",
+        "NHANVIEN.LUONG",
+        "NHANVIEN.LOITHUONG",
+        "NHANVIEN.CHAMCONG",
+        "NHANVIEN.GIOCONG.XEM",
+        "NHANVIEN.GIOCONG.SUA",
+        "HETHONG.LOG.XEM",
+        "HETHONG.LOG.DON"
+      ]
+    },
+    {
+      "id": 2,
+      "name": "Quản lý",
+      "is_director": false,
+      "permission_codes": [
+        "BANHANG.XEM",
+        "BANHANG.MOBAN",
+        "BANHANG.TAMDUNG",
+        "BANHANG.DUNGBAN",
+        "BANHANG.THEMMON",
+        "BANHANG.TRADO",
+        "BANHANG.CHUYENBAN",
+        "BANHANG.DOIGIO",
+        "BANHANG.GIAMGIA",
+        "BANHANG.SUKIEN",
+        "BANHANG.VOUCHER",
+        "BANHANG.GANKHACH",
+        "BANHANG.THANHTOAN",
+        "BANHANG.THANHTOAN_KHONGIN",
+        "BANHANG.THANHTOAN_CK",
+        "BANHANG.INLAI",
+        "BANHANG.DEN",
+        "BANHANG.CHOTCA",
+        "DOANHTHU.XEM",
+        "HANGHOA.DONVI",
+        "HANGHOA.NHACUNGCAP",
+        "HANGHOA.NHAPKHO.XEM",
+        "HANGHOA.NHAPKHO.THEM",
+        "HANGHOA.NHAPKHO.SUA",
+        "HANGHOA.XUATKHO.XEM",
+        "HANGHOA.XUATKHO.THEM",
+        "HANGHOA.XUATKHO.SUA",
+        "HANGHOA.KIEMKHO.XEM",
+        "HANGHOA.KIEMKHO.TAO",
+        "THUCDON.DONVI",
+        "THUCDON.DANHMUC",
+        "THUCDON.SANPHAM.XEM",
+        "THUCDON.SANPHAM.SUA",
+        "THUCDON.SANPHAM.XOA",
+        "THUCDON.SANPHAM.GIA",
+        "THUCDON.NGUYENLIEU",
+        "KHACHHANG.XEM",
+        "KHACHHANG.SUA",
+        "KHACHHANG.XOA",
+        "KHACHHANG.UUDAI",
+        "KHACHHANG.THE.BAN",
+        "KHACHHANG.THE.SUA",
+        "KHACHHANG.THE.XOA",
+        "KHACHHANG.THETAP.BAN",
+        "KHACHHANG.THETAP.SUA",
+        "KHACHHANG.THETAP.XOA",
+        "KHACHHANG.THETAP.LICHSU",
+        "KHACHHANG.CHIENDICH.XEM",
+        "KHACHHANG.CHIENDICH.SUA",
+        "KHACHHANG.CHIENDICH.XOA",
+        "KHACHHANG.TICHDIEM.XEM",
+        "KHACHHANG.TICHDIEM.CAIDAT",
+        "KHACHHANG.TICHDIEM.DIEM",
+        "KHACHHANG.TICHDIEM.LIENKET",
+        "KHACHHANG.QUATANG.SUA",
+        "KHACHHANG.QUATANG.XOA",
+        "KHACHHANG.QUATANG.GIAO",
+        "KHACHHANG.QUATANG.HUY",
+        "KHACHHANG.CHECKIN.SUA",
+        "KHACHHANG.DUTHUONG.SUA",
+        "KHACHHANG.DUTHUONG.QUAY",
+        "KHACHHANG.VONGQUAY.SUA",
+        "BANHANG.DATBAN.XEM",
+        "BANHANG.DATBAN.XULY",
+        "BANHANG.DATBAN.CAIDAT",
+        "KHACHHANG.ZALO.XEM",
+        "KHACHHANG.ZALO.GUI",
+        "CAIDAT.LOAIBAN",
+        "CAIDAT.BAN",
+        "CAIDAT.GIAGIO",
+        "CAIDAT.COM",
+        "CAIDAT.GIAMGIA",
+        "CAIDAT.COMBO",
+        "CAIDAT.THONGTIN",
+        "CAIDAT.THE",
+        "CAIDAT.THETAP",
+        "CAIDAT.THUE",
+        "CAIDAT.PHANQUYEN",
+        "NHANVIEN.XEM",
+        "NHANVIEN.THEM",
+        "NHANVIEN.SUA",
+        "NHANVIEN.XOA",
+        "NHANVIEN.DOIVAITRO",
+        "NHANVIEN.DOIMATKHAU",
+        "NHANVIEN.LUONG",
+        "NHANVIEN.LOITHUONG",
+        "NHANVIEN.GIOCONG.XEM",
+        "NHANVIEN.GIOCONG.SUA"
+      ]
+    },
+    {
+      "id": 3,
+      "name": "Thu Ngân",
+      "is_director": false,
+      "permission_codes": [
+        "BANHANG.XEM",
+        "BANHANG.MOBAN",
+        "BANHANG.TAMDUNG",
+        "BANHANG.DUNGBAN",
+        "BANHANG.THEMMON",
+        "BANHANG.TRADO",
+        "BANHANG.CHUYENBAN",
+        "BANHANG.DOIGIO",
+        "BANHANG.GIAMGIA",
+        "BANHANG.SUKIEN",
+        "BANHANG.VOUCHER",
+        "BANHANG.GANKHACH",
+        "BANHANG.THANHTOAN",
+        "BANHANG.THANHTOAN_KHONGIN",
+        "BANHANG.THANHTOAN_CK",
+        "BANHANG.INLAI",
+        "BANHANG.DEN",
+        "BANHANG.CHOTCA",
+        "HANGHOA.KIEMKHO.XEM",
+        "HANGHOA.KIEMKHO.TAO",
+        "NHANVIEN.CHAMCONG"
+      ]
+    },
+    {
+      "id": 4,
+      "name": "Phục vụ",
+      "is_director": false,
+      "permission_codes": [
+        "BANHANG.XEM",
+        "BANHANG.MOBAN",
+        "BANHANG.TAMDUNG",
+        "BANHANG.DUNGBAN",
+        "BANHANG.THEMMON",
+        "BANHANG.TRADO",
+        "BANHANG.CHUYENBAN",
+        "BANHANG.SUKIEN",
+        "BANHANG.VOUCHER",
+        "BANHANG.GANKHACH",
+        "BANHANG.THANHTOAN",
+        "BANHANG.THANHTOAN_CK",
+        "BANHANG.INLAI",
+        "BANHANG.DEN",
+        "BANHANG.CHOTCA",
+        "HANGHOA.KIEMKHO.XEM",
+        "HANGHOA.KIEMKHO.TAO",
+        "NHANVIEN.CHAMCONG"
+      ]
+    },
+    {
+      "id": 5,
+      "name": "Lễ tân",
+      "is_director": false,
+      "permission_codes": [
+        "BANHANG.XEM",
+        "BANHANG.MOBAN",
+        "BANHANG.TAMDUNG",
+        "BANHANG.DUNGBAN",
+        "BANHANG.THEMMON",
+        "BANHANG.TRADO",
+        "BANHANG.CHUYENBAN",
+        "BANHANG.SUKIEN",
+        "BANHANG.VOUCHER",
+        "BANHANG.GANKHACH",
+        "BANHANG.THANHTOAN",
+        "BANHANG.THANHTOAN_CK",
+        "BANHANG.INLAI",
+        "BANHANG.DEN",
+        "BANHANG.CHOTCA",
+        "HANGHOA.KIEMKHO.XEM",
+        "HANGHOA.KIEMKHO.TAO",
+        "NHANVIEN.CHAMCONG"
+      ]
+    }
+  ],
+  "permission_groups": [
+    {
+      "key": "BANHANG",
+      "title": "BÁN HÀNG (bàn, thanh toán)",
+      "items": [
+        {
+          "code": "BANHANG.XEM",
+          "title": "Vào màn hình Bán hàng (sơ đồ bàn)",
+          "dangerous": false
+        },
+        {
+          "code": "BANHANG.MOBAN",
+          "title": "Mở bàn",
+          "dangerous": false
+        },
+        {
+          "code": "BANHANG.TAMDUNG",
+          "title": "Tạm dừng bàn",
+          "dangerous": false
+        },
+        {
+          "code": "BANHANG.DUNGBAN",
+          "title": "Dừng bàn",
+          "dangerous": false
+        },
+        {
+          "code": "BANHANG.THEMMON",
+          "title": "Thêm món / sản phẩm vào bàn",
+          "dangerous": false
+        },
+        {
+          "code": "BANHANG.TRADO",
+          "title": "Trả đồ",
+          "dangerous": false
+        },
+        {
+          "code": "BANHANG.CHUYENBAN",
+          "title": "Chuyển bàn",
+          "dangerous": false
+        },
+        {
+          "code": "BANHANG.DOIGIO",
+          "title": "Đổi giờ bắt đầu",
+          "dangerous": true
+        },
+        {
+          "code": "BANHANG.GIAMGIA",
+          "title": "Giảm giá thủ công",
+          "dangerous": true
+        },
+        {
+          "code": "BANHANG.SUKIEN",
+          "title": "Chọn sự kiện / combo cho bàn",
+          "dangerous": false
+        },
+        {
+          "code": "BANHANG.VOUCHER",
+          "title": "Nhập voucher",
+          "dangerous": false
+        },
+        {
+          "code": "BANHANG.GANKHACH",
+          "title": "Gán khách / nhân viên vào bàn",
+          "dangerous": false
+        },
+        {
+          "code": "BANHANG.THANHTOAN",
+          "title": "Thanh toán (có in hóa đơn)",
+          "dangerous": false
+        },
+        {
+          "code": "BANHANG.THANHTOAN_KHONGIN",
+          "title": "Thanh toán không in",
+          "dangerous": false
+        },
+        {
+          "code": "BANHANG.THANHTOAN_CK",
+          "title": "Thanh toán chuyển khoản",
+          "dangerous": false
+        },
+        {
+          "code": "BANHANG.INLAI",
+          "title": "In lại hóa đơn",
+          "dangerous": false
+        },
+        {
+          "code": "BANHANG.XOAGAME",
+          "title": "Xóa game",
+          "dangerous": true
+        },
+        {
+          "code": "BANHANG.DEN",
+          "title": "Bật / tắt đèn thủ công",
+          "dangerous": false
+        },
+        {
+          "code": "BANHANG.CHOTCA",
+          "title": "Chốt ca / thanh toán ca",
+          "dangerous": false
+        }
+      ]
+    },
+    {
+      "key": "DATBAN",
+      "title": "ĐẶT BÀN",
+      "items": [
+        {
+          "code": "BANHANG.DATBAN.XEM",
+          "title": "Đặt bàn: xem yêu cầu và lịch đặt bàn",
+          "dangerous": false
+        },
+        {
+          "code": "BANHANG.DATBAN.XULY",
+          "title": "Đặt bàn: duyệt, xếp bàn, từ chối, hủy, ghi nhận khách tới",
+          "dangerous": false
+        },
+        {
+          "code": "BANHANG.DATBAN.CAIDAT",
+          "title": "Đặt bàn: sửa cài đặt (thời gian giữ bàn, tự duyệt, tự hủy...)",
+          "dangerous": false
+        }
+      ]
+    },
+    {
+      "key": "DOANHTHU",
+      "title": "DOANH THU / GIAO DỊCH",
+      "items": [
+        {
+          "code": "DOANHTHU.XEM",
+          "title": "Vào màn hình Doanh thu / Giao dịch",
+          "dangerous": false
+        },
+        {
+          "code": "DOANHTHU.XOAHD",
+          "title": "Xóa 1 hóa đơn",
+          "dangerous": true
+        },
+        {
+          "code": "DOANHTHU.XOATATCA",
+          "title": "Xóa tất cả dữ liệu doanh thu",
+          "dangerous": true
+        }
+      ]
+    },
+    {
+      "key": "HANGHOA",
+      "title": "HÀNG HÓA (kho)",
+      "items": [
+        {
+          "code": "HANGHOA.DONVI",
+          "title": "Quản lý đơn vị",
+          "dangerous": false
+        },
+        {
+          "code": "HANGHOA.NHACUNGCAP",
+          "title": "Quản lý nhà cung cấp",
+          "dangerous": false
+        },
+        {
+          "code": "HANGHOA.NHAPKHO.XEM",
+          "title": "Nhập kho: xem",
+          "dangerous": false
+        },
+        {
+          "code": "HANGHOA.NHAPKHO.THEM",
+          "title": "Nhập kho: thêm",
+          "dangerous": false
+        },
+        {
+          "code": "HANGHOA.NHAPKHO.SUA",
+          "title": "Nhập kho: sửa",
+          "dangerous": false
+        },
+        {
+          "code": "HANGHOA.NHAPKHO.XOA",
+          "title": "Nhập kho: xóa",
+          "dangerous": true
+        },
+        {
+          "code": "HANGHOA.XUATKHO.XEM",
+          "title": "Xuất kho: xem",
+          "dangerous": false
+        },
+        {
+          "code": "HANGHOA.XUATKHO.THEM",
+          "title": "Xuất kho: thêm",
+          "dangerous": false
+        },
+        {
+          "code": "HANGHOA.XUATKHO.SUA",
+          "title": "Xuất kho: sửa",
+          "dangerous": false
+        },
+        {
+          "code": "HANGHOA.XUATKHO.XOA",
+          "title": "Xuất kho: xóa",
+          "dangerous": true
+        },
+        {
+          "code": "HANGHOA.KIEMKHO.XEM",
+          "title": "Kiểm kho: xem",
+          "dangerous": false
+        },
+        {
+          "code": "HANGHOA.KIEMKHO.TAO",
+          "title": "Kiểm kho: tạo phiếu",
+          "dangerous": false
+        },
+        {
+          "code": "HANGHOA.KIEMKHO.DIEUCHINH",
+          "title": "Kiểm kho: áp dụng điều chỉnh kho",
+          "dangerous": true
+        }
+      ]
+    },
+    {
+      "key": "THUCDON",
+      "title": "THỰC ĐƠN",
+      "items": [
+        {
+          "code": "THUCDON.DONVI",
+          "title": "Đơn vị thực đơn",
+          "dangerous": false
+        },
+        {
+          "code": "THUCDON.DANHMUC",
+          "title": "Danh mục thực đơn",
+          "dangerous": false
+        },
+        {
+          "code": "THUCDON.SANPHAM.XEM",
+          "title": "Sản phẩm: xem",
+          "dangerous": false
+        },
+        {
+          "code": "THUCDON.SANPHAM.SUA",
+          "title": "Sản phẩm: thêm / sửa",
+          "dangerous": false
+        },
+        {
+          "code": "THUCDON.SANPHAM.XOA",
+          "title": "Sản phẩm: xóa",
+          "dangerous": true
+        },
+        {
+          "code": "THUCDON.SANPHAM.GIA",
+          "title": "Sản phẩm: đổi giá bán",
+          "dangerous": true
+        },
+        {
+          "code": "THUCDON.NGUYENLIEU",
+          "title": "Nguyên liệu",
+          "dangerous": false
+        }
+      ]
+    },
+    {
+      "key": "KHACHHANG",
+      "title": "KHÁCH HÀNG",
+      "items": [
+        {
+          "code": "KHACHHANG.XEM",
+          "title": "Xem danh sách khách",
+          "dangerous": false
+        },
+        {
+          "code": "KHACHHANG.SUA",
+          "title": "Thêm / sửa khách",
+          "dangerous": false
+        },
+        {
+          "code": "KHACHHANG.XOA",
+          "title": "Xóa khách",
+          "dangerous": true
+        },
+        {
+          "code": "KHACHHANG.UUDAI",
+          "title": "Sửa điểm tích lũy / chiết khấu của khách",
+          "dangerous": false
+        },
+        {
+          "code": "KHACHHANG.THE.BAN",
+          "title": "Thẻ khách hàng: bán",
+          "dangerous": false
+        },
+        {
+          "code": "KHACHHANG.THE.SUA",
+          "title": "Thẻ khách hàng: sửa",
+          "dangerous": false
+        },
+        {
+          "code": "KHACHHANG.THE.XOA",
+          "title": "Thẻ khách hàng: xóa",
+          "dangerous": true
+        },
+        {
+          "code": "KHACHHANG.THETAP.BAN",
+          "title": "Thẻ tập: bán",
+          "dangerous": false
+        },
+        {
+          "code": "KHACHHANG.THETAP.SUA",
+          "title": "Thẻ tập: sửa",
+          "dangerous": false
+        },
+        {
+          "code": "KHACHHANG.THETAP.XOA",
+          "title": "Thẻ tập: xóa",
+          "dangerous": true
+        },
+        {
+          "code": "KHACHHANG.THETAP.LICHSU",
+          "title": "Thẻ tập: xem lịch sử",
+          "dangerous": false
+        },
+        {
+          "code": "KHACHHANG.CHIENDICH.XEM",
+          "title": "Chiến dịch / voucher: xem",
+          "dangerous": false
+        },
+        {
+          "code": "KHACHHANG.CHIENDICH.SUA",
+          "title": "Chiến dịch / voucher: thêm / sửa",
+          "dangerous": false
+        },
+        {
+          "code": "KHACHHANG.CHIENDICH.XOA",
+          "title": "Chiến dịch / voucher: xóa",
+          "dangerous": true
+        },
+        {
+          "code": "KHACHHANG.TICHDIEM.XEM",
+          "title": "Tích điểm: xem cài đặt, điểm khách, quà tặng, phiếu đổi quà, check-in",
+          "dangerous": false
+        },
+        {
+          "code": "KHACHHANG.TICHDIEM.CAIDAT",
+          "title": "Tích điểm: sửa cài đặt (số tiền / điểm, hạn nhận, Wi-Fi...)",
+          "dangerous": false
+        },
+        {
+          "code": "KHACHHANG.TICHDIEM.DIEM",
+          "title": "Tích điểm: điều chỉnh điểm của khách",
+          "dangerous": true
+        },
+        {
+          "code": "KHACHHANG.TICHDIEM.LIENKET",
+          "title": "Tích điểm: liên kết / gỡ liên kết khách với bảng Khách Hàng",
+          "dangerous": false
+        },
+        {
+          "code": "KHACHHANG.QUATANG.SUA",
+          "title": "Quà tặng: thêm / sửa / bật tắt quà và vật phẩm tặng",
+          "dangerous": false
+        },
+        {
+          "code": "KHACHHANG.QUATANG.XOA",
+          "title": "Quà tặng: xóa vật phẩm tặng",
+          "dangerous": true
+        },
+        {
+          "code": "KHACHHANG.QUATANG.GIAO",
+          "title": "Quà tặng: xác nhận đã giao quà cho khách",
+          "dangerous": false
+        },
+        {
+          "code": "KHACHHANG.QUATANG.HUY",
+          "title": "Quà tặng: hủy phiếu đổi quà và hoàn điểm",
+          "dangerous": true
+        },
+        {
+          "code": "KHACHHANG.CHECKIN.SUA",
+          "title": "Check-in nhận quà: sửa cài đặt (chu kỳ, thưởng từng ngày)",
+          "dangerous": false
+        },
+        {
+          "code": "KHACHHANG.DUTHUONG.SUA",
+          "title": "Mã dự thưởng: tạo / sửa chương trình, điều kiện cấp mã và các giải",
+          "dangerous": false
+        },
+        {
+          "code": "KHACHHANG.DUTHUONG.QUAY",
+          "title": "Mã dự thưởng: quay số chọn người trúng giải (không quay lại được)",
+          "dangerous": true
+        },
+        {
+          "code": "KHACHHANG.VONGQUAY.SUA",
+          "title": "Vòng quay may mắn: sửa cài đặt, thêm / sửa / xóa ô (tỉ lệ trúng, số lượng quà)",
+          "dangerous": false
+        },
+        {
+          "code": "KHACHHANG.ZALO.XEM",
+          "title": "Zalo OA: xem cài đặt, số khách nhận tin và nhật ký gửi",
+          "dangerous": false
+        },
+        {
+          "code": "KHACHHANG.ZALO.CAIDAT",
+          "title": "Zalo OA: sửa cài đặt kết nối (mã ứng dụng, token, mẫu tin)",
+          "dangerous": true
+        },
+        {
+          "code": "KHACHHANG.ZALO.GUI",
+          "title": "Zalo OA: gửi tin khuyến mãi cho khách",
+          "dangerous": true
+        }
+      ]
+    },
+    {
+      "key": "CAIDAT",
+      "title": "CÀI ĐẶT",
+      "items": [
+        {
+          "code": "CAIDAT.LOAIBAN",
+          "title": "Loại bàn",
+          "dangerous": false
+        },
+        {
+          "code": "CAIDAT.BAN",
+          "title": "Bàn",
+          "dangerous": false
+        },
+        {
+          "code": "CAIDAT.GIAGIO",
+          "title": "Tăng / giảm giá giờ",
+          "dangerous": false
+        },
+        {
+          "code": "CAIDAT.COM",
+          "title": "Cổng COM / đèn",
+          "dangerous": false
+        },
+        {
+          "code": "CAIDAT.GIAMGIA",
+          "title": "Giảm giá và sự kiện",
+          "dangerous": false
+        },
+        {
+          "code": "CAIDAT.COMBO",
+          "title": "COMBO giờ chơi",
+          "dangerous": false
+        },
+        {
+          "code": "CAIDAT.THONGTIN",
+          "title": "Thông tin CLB / máy in / chi phí cố định",
+          "dangerous": false
+        },
+        {
+          "code": "CAIDAT.THE",
+          "title": "Cấu hình thẻ khách hàng",
+          "dangerous": false
+        },
+        {
+          "code": "CAIDAT.THETAP",
+          "title": "Cấu hình thẻ tập",
+          "dangerous": false
+        },
+        {
+          "code": "CAIDAT.THUE",
+          "title": "Thuế và hóa đơn điện tử",
+          "dangerous": false
+        },
+        {
+          "code": "CAIDAT.PHANQUYEN",
+          "title": "Phân quyền vai trò (thêm / sửa / xóa)",
+          "dangerous": true
+        }
+      ]
+    },
+    {
+      "key": "NHANVIEN",
+      "title": "NHÂN VIÊN",
+      "items": [
+        {
+          "code": "NHANVIEN.XEM",
+          "title": "Xem danh sách nhân viên",
+          "dangerous": false
+        },
+        {
+          "code": "NHANVIEN.THEM",
+          "title": "Thêm nhân viên",
+          "dangerous": false
+        },
+        {
+          "code": "NHANVIEN.SUA",
+          "title": "Sửa nhân viên",
+          "dangerous": false
+        },
+        {
+          "code": "NHANVIEN.XOA",
+          "title": "Xóa nhân viên",
+          "dangerous": true
+        },
+        {
+          "code": "NHANVIEN.DOIVAITRO",
+          "title": "Đổi vai trò nhân viên",
+          "dangerous": true
+        },
+        {
+          "code": "NHANVIEN.DOIMATKHAU",
+          "title": "Đổi mật khẩu nhân viên",
+          "dangerous": true
+        },
+        {
+          "code": "NHANVIEN.LUONG",
+          "title": "Xem / sửa lương",
+          "dangerous": true
+        },
+        {
+          "code": "NHANVIEN.LOITHUONG",
+          "title": "Loại lỗi / thưởng và ghi lỗi / thưởng",
+          "dangerous": false
+        },
+        {
+          "code": "NHANVIEN.CHAMCONG",
+          "title": "Chấm công",
+          "dangerous": false
+        },
+        {
+          "code": "NHANVIEN.GIOCONG.XEM",
+          "title": "Xem giờ công",
+          "dangerous": false
+        },
+        {
+          "code": "NHANVIEN.GIOCONG.SUA",
+          "title": "Sửa giờ công",
+          "dangerous": true
+        }
+      ]
+    },
+    {
+      "key": "HETHONG",
+      "title": "HỆ THỐNG",
+      "items": [
+        {
+          "code": "HETHONG.LOG.XEM",
+          "title": "Xem nhật ký hoạt động",
+          "dangerous": true
+        },
+        {
+          "code": "HETHONG.LOG.DON",
+          "title": "Dọn nhật ký hoạt động",
+          "dangerous": true
+        }
+      ]
+    }
+  ],
+  "printers": [
+    {
+      "name": "Máy in hóa đơn",
+      "area": "Thu Ngân",
+      "copies": 1
+    }
+  ],
+  "booking_settings": {
+    "Enabled": false,
+    "Hold_Minutes": 15,
+    "Max_Days_Ahead": 7,
+    "Min_Lead_Minutes": 30,
+    "Cancel_Before_Minutes": 60,
+    "Max_Pending": 3,
+    "Default_Minutes": 60,
+    "Auto_Approve": false,
+    "Auto_Minutes": 5,
+    "Auto_Max_Percent": 80,
+    "Warn_Minutes": 30
+  },
+  "maintenance": {
+    "cloth_change_alert_hours": 1000
+  }
+}

@@ -1,0 +1,55 @@
+[package]
+name = "bia-web"
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+publish.workspace = true
+
+[lib]
+path = "src/lib.rs"
+
+[[bin]]
+name = "bia-web"
+path = "src/main.rs"
+
+[dependencies]
+bia-core.workspace = true
+chrono.workspace = true
+leptos = { workspace = true, features = ["csr"] }
+leptos_router.workspace = true
+web-sys = { workspace = true, features = [
+    "AbortController",
+    "AbortSignal",
+    "Blob",
+    "BlobPropertyBag",
+    "Document",
+    "Element",
+    "Event",
+    "EventSource",
+    "File",
+    "FileList",
+    "HtmlAnchorElement",
+    "HtmlElement",
+    "HtmlIFrameElement",
+    "HtmlInputElement",
+    "KeyboardEvent",
+    "Location",
+    "MessageEvent",
+    "Navigator",
+    "Node",
+    "ServiceWorker",
+    "ServiceWorkerContainer",
+    "Storage",
+    "StorageEvent",
+    "StorageManager",
+    "Url",
+    "Window",
+] }
+gloo-net.workspace = true
+js-sys.workspace = true
+console_error_panic_hook.workspace = true
+serde.workspace = true
+serde_json.workspace = true
+
+[dev-dependencies]
+bia-core = { workspace = true, features = ["testkit"] }

@@ -1,0 +1,3 @@
+ALTER TABLE bills ADD COLUMN late_synced_at INTEGER;
+
+ALTER TABLE shifts ADD COLUMN late_bill_count INTEGER NOT NULL DEFAULT 0;
