@@ -8,7 +8,7 @@ use crate::api::use_api;
 use crate::shell::{Banner, BannerKind};
 use crate::ui::{ConfirmDialog, Field, ToastKind, use_toast};
 
-const HINT_TEXT: &str = "Nhập đường dẫn đầy đủ của một thư mục trên máy tính ở quầy; thư mục chưa có thì chương trình tự tạo. Chỉ dùng ổ đĩa gắn vào máy tính này, không dùng ổ mạng hay thư mục Google Drive, OneDrive.";
+const HINT_TEXT: &str = "Nhập đường dẫn đầy đủ của một thư mục mới hoặc đang trống trên máy tính ở quầy; thư mục chưa có thì chương trình tự tạo. Chỉ dùng ổ đĩa gắn vào máy tính này, không dùng ổ mạng hay thư mục Google Drive, OneDrive.";
 const MOVING_TEXT: &str =
     "Đang chuyển dữ liệu, có thể mất vài phút. Đừng tắt máy tính hoặc rút ổ đĩa.";
 

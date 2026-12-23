@@ -4,6 +4,7 @@ use std::path::{Component, Path, PathBuf, Prefix};
 use std::sync::{Arc, PoisonError, RwLock};
 
 use rusqlite::Connection;
+use tokio::sync::Mutex;
 
 use crate::app::{AppState, DB_FILE_NAME};
 use crate::backup::{BACKUP_DIR_NAME, copy_database};
@@ -23,22 +24,29 @@ const ON_THE_NETWORK: &str =
 const WHOLE_DISK: &str = "Hãy chọn một thư mục trong ổ đĩa, ví dụ D:\\BiaManager, không chọn cả ổ";
 const INSIDE_THE_CURRENT_ONE: &str = "Hãy chọn thư mục nằm ngoài thư mục dữ liệu hiện tại";
 const HAS_DATA_ALREADY: &str = "Thư mục này đã có dữ liệu của chương trình. Hãy chọn thư mục khác, hoặc dùng Nhập dữ liệu từ file để lấy dữ liệu trong đó";
+const HAS_OTHER_FILES: &str = "Thư mục này đang có tệp khác. Hãy nhập một thư mục mới hoặc đang trống, ví dụ D:\\BiaManager\\DuLieu";
 const CANNOT_WRITE: &str = "Không chép được dữ liệu sang thư mục này: kiểm tra ổ đĩa, quyền ghi và dung lượng trống. Dữ liệu vẫn ở thư mục cũ";
 
 #[derive(Clone)]
-pub struct LiveDataDir(Arc<RwLock<Arc<Path>>>);
+pub struct LiveDataDir {
+    dir: Arc<RwLock<Arc<Path>>>,
+    move_lock: Arc<Mutex<()>>,
+}
 
 impl LiveDataDir {
     pub fn new(dir: PathBuf) -> LiveDataDir {
-        LiveDataDir(Arc::new(RwLock::new(Arc::from(dir))))
+        LiveDataDir {
+            dir: Arc::new(RwLock::new(Arc::from(dir))),
+            move_lock: Arc::default(),
+        }
     }
 
     pub fn current(&self) -> Arc<Path> {
-        Arc::clone(&self.0.read().unwrap_or_else(PoisonError::into_inner))
+        Arc::clone(&self.dir.read().unwrap_or_else(PoisonError::into_inner))
     }
 
     fn replace(&self, dir: &Path) {
-        *self.0.write().unwrap_or_else(PoisonError::into_inner) = Arc::from(dir);
+        *self.dir.write().unwrap_or_else(PoisonError::into_inner) = Arc::from(dir);
     }
 }
 
@@ -93,7 +101,12 @@ pub fn check_chosen(cfg: &Config) -> Result<(), ChosenDirMissing> {
 pub fn parse_target(typed: &str) -> ApiResult<PathBuf> {
     // "Copy as path" in the Windows file explorer puts the path in quotes.
     let typed = typed.trim().trim_matches('"').trim();
-    if typed.starts_with(r"\\") || typed.starts_with("//") {
+    // Windows takes either slash, so `\/nas\club` names a share as well.
+    let leading_slashes = typed
+        .chars()
+        .take_while(|letter| matches!(letter, '\\' | '/'))
+        .count();
+    if leading_slashes > 1 {
         return Err(ApiError::invalid_input(ON_THE_NETWORK));
     }
     let target = PathBuf::from(typed);
@@ -117,17 +130,93 @@ pub async fn move_data(
     entry: AuditEntry,
 ) -> ApiResult<()> {
     let live = state.data_dir.clone();
-    let (from, to) = (live.current(), target.clone());
-    tokio::task::spawn_blocking(move || {
+    let move_lock = Arc::clone(&live.move_lock);
+    let _only_move = move_lock.lock().await;
+    let (from, to, own_dir) = (live.current(), target.clone(), per_user_dir.clone());
+    let added = tokio::task::spawn_blocking(move || {
         check_target(&from, &to)?;
-        copy_side_files(&from, &to).map_err(|error| describe_copy_error(&to, &error))
+        let mut added = AddedPaths::default();
+        if !is_same_dir(&to, &own_dir) {
+            added.create_private_dir(&to)?;
+        }
+        match copy_side_files(&from, &to, &mut added) {
+            Ok(()) => Ok(added),
+            Err(error) => {
+                added.remove();
+                Err(describe_copy_error(&to, &error))
+            }
+        }
     })
     .await
     .map_err(ApiError::internal)??;
     state
         .db
-        .call(move |conn| switch_database(conn, &live, &target, &per_user_dir, &entry))
+        .call(move |conn| {
+            switch_database(conn, &live, &target, &per_user_dir, &entry)
+                .inspect_err(|_| added.remove())
+        })
         .await
+}
+
+/// What a move added to the new folder, so a failed one leaves no backup or key behind.
+#[derive(Default)]
+struct AddedPaths(Vec<PathBuf>);
+
+impl AddedPaths {
+    /// Makes the folder anew, so nobody else can own it, open it or have put a link in its place.
+    fn create_private_dir(&mut self, dir: &Path) -> ApiResult<()> {
+        if let Err(error) = fs::remove_dir(dir) {
+            match error.kind() {
+                io::ErrorKind::NotFound => {}
+                io::ErrorKind::DirectoryNotEmpty => {
+                    return Err(ApiError::invalid_input(HAS_OTHER_FILES));
+                }
+                _ => return Err(describe_copy_error(dir, &error)),
+            }
+        }
+        dir.parent()
+            .map_or(Ok(()), |parent| self.create_dir(parent))
+            .and_then(|()| fs::create_dir(dir))
+            .map_err(|error| {
+                self.remove();
+                describe_copy_error(dir, &error)
+            })?;
+        self.0.push(dir.to_owned());
+        tls::restrict_dir_to_owner(dir);
+        Ok(())
+    }
+
+    fn create_dir(&mut self, dir: &Path) -> io::Result<()> {
+        let missing: Vec<PathBuf> = dir
+            .ancestors()
+            .take_while(|ancestor| !ancestor.exists())
+            .map(Path::to_owned)
+            .collect();
+        self.0.extend(missing.into_iter().rev());
+        fs::create_dir_all(dir)
+    }
+
+    fn copy_file(&mut self, from: &Path, to: &Path) -> io::Result<()> {
+        if !to.exists() {
+            self.0.push(to.to_owned());
+        }
+        fs::copy(from, to).map(drop)
+    }
+
+    fn remove(&self) {
+        for path in self.0.iter().rev() {
+            let removed = if path.is_dir() {
+                fs::remove_dir(path)
+            } else {
+                fs::remove_file(path)
+            };
+            if let Err(error) = removed
+                && error.kind() != io::ErrorKind::NotFound
+            {
+                tracing::warn!("Cannot remove {}: {error}", path.display());
+            }
+        }
+    }
 }
 
 fn check_target(current: &Path, target: &Path) -> ApiResult<()> {
@@ -145,6 +234,10 @@ fn check_target(current: &Path, target: &Path) -> ApiResult<()> {
     Ok(())
 }
 
+fn is_same_dir(left: &Path, right: &Path) -> bool {
+    resolve_existing_part(left) == resolve_existing_part(right)
+}
+
 fn resolve_existing_part(path: &Path) -> PathBuf {
     path.ancestors()
         .find_map(|ancestor| {
@@ -153,15 +246,6 @@ fn resolve_existing_part(path: &Path) -> PathBuf {
             Some(resolved.join(missing))
         })
         .unwrap_or_else(|| path.to_owned())
-}
-
-// A folder that already holds other files keeps its access: it may be shared on purpose.
-fn create_private_dir(dir: &Path) -> io::Result<()> {
-    fs::create_dir_all(dir)?;
-    if fs::read_dir(dir)?.next().is_none() {
-        tls::restrict_dir_to_owner(dir);
-    }
-    Ok(())
 }
 
 /// Windows resolves a drive letter given to a network share to the share itself.
@@ -173,27 +257,29 @@ fn is_on_network(resolved: &Path) -> bool {
     )
 }
 
-fn copy_side_files(from: &Path, to: &Path) -> io::Result<()> {
-    create_private_dir(to)?;
+fn copy_side_files(from: &Path, to: &Path, added: &mut AddedPaths) -> io::Result<()> {
+    added.create_dir(to)?;
     let shop_config = from.join(SHOP_CONFIG_FILE);
     if shop_config.is_file() {
-        fs::copy(shop_config, to.join(SHOP_CONFIG_FILE))?;
+        added.copy_file(&shop_config, &to.join(SHOP_CONFIG_FILE))?;
     }
-    copy_files(&from.join(tls::TLS_DIR_NAME), &to.join(tls::TLS_DIR_NAME))?;
-    copy_files(&from.join(BACKUP_DIR_NAME), &to.join(BACKUP_DIR_NAME))
+    for name in [tls::TLS_DIR_NAME, BACKUP_DIR_NAME] {
+        copy_files(&from.join(name), &to.join(name), added)?;
+    }
+    Ok(())
 }
 
-fn copy_files(from: &Path, to: &Path) -> io::Result<()> {
+fn copy_files(from: &Path, to: &Path, added: &mut AddedPaths) -> io::Result<()> {
     let entries = match fs::read_dir(from) {
         Ok(entries) => entries,
         Err(error) if error.kind() == io::ErrorKind::NotFound => return Ok(()),
         Err(error) => return Err(error),
     };
-    create_private_dir(to)?;
+    added.create_dir(to)?;
     for entry in entries {
         let entry = entry?;
         if entry.file_type()?.is_file() {
-            fs::copy(entry.path(), to.join(entry.file_name()))?;
+            added.copy_file(&entry.path(), &to.join(entry.file_name()))?;
         }
     }
     Ok(())
@@ -208,7 +294,6 @@ fn switch_database(
     entry: &AuditEntry,
 ) -> ApiResult<()> {
     let old_dir = live.current();
-    check_target(&old_dir, target)?;
     let new_database = target.join(DB_FILE_NAME);
     let moved = open_copy(conn, &new_database, entry)
         .and_then(|moved| save_choice(per_user_dir, target).map(|()| moved))
@@ -375,6 +460,9 @@ mod tests {
         assert_eq!(message_for("/disk-d/../club"), NOT_A_FULL_PATH);
         assert_eq!(message_for(r"\\nas\club"), ON_THE_NETWORK);
         assert_eq!(message_for("//nas/club"), ON_THE_NETWORK);
+        assert_eq!(message_for(r"\/nas\club"), ON_THE_NETWORK);
+        assert_eq!(message_for(r"/\nas\club"), ON_THE_NETWORK);
+        assert_eq!(message_for(r"\\?\UNC\nas\club"), ON_THE_NETWORK);
         #[cfg(unix)]
         assert_eq!(message_for("/"), WHOLE_DISK);
     }

@@ -108,8 +108,12 @@ pub(crate) fn copy_database(conn: &Connection, target: &Path) -> ApiResult<()> {
     let partial_text = partial
         .to_str()
         .ok_or_else(|| ApiError::internal("The backup path is not valid text"))?;
-    conn.execute("VACUUM INTO ?1", [partial_text])?;
-    fs::rename(&partial, target).map_err(ApiError::internal)
+    conn.execute("VACUUM INTO ?1", [partial_text])
+        .map_err(ApiError::internal)
+        .and_then(|_| fs::rename(&partial, target).map_err(ApiError::internal))
+        .inspect_err(|_| {
+            let _ = fs::remove_file(&partial);
+        })
 }
 
 pub fn prune(dir: &Path, keep: usize) -> io::Result<usize> {

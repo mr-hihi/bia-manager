@@ -29,6 +29,7 @@ const SHOP_CONFIG: &str = "shop-config.json";
 struct Pc {
     first_dir: TempDir,
     other_disk: TempDir,
+    per_user_root: TempDir,
     state: AppState,
     token: String,
 }
@@ -36,14 +37,24 @@ struct Pc {
 impl Pc {
     async fn open(staff_id: &'static str) -> Pc {
         let (first_dir, state, token) = open_state_with_token(staff_id).await;
-        let pc = Pc {
+        let per_user_root = tempfile::tempdir().unwrap();
+        let mut pc = Pc {
             first_dir,
             other_disk: tempfile::tempdir().unwrap(),
+            per_user_root,
             state,
             token,
         };
+        pc.set_per_user_dir(Some(pc.per_user_root.path().join("BiaManager")));
         pc.rename_club("Quán trước khi chuyển").await;
         pc
+    }
+
+    fn set_per_user_dir(&mut self, per_user_dir: Option<PathBuf>) {
+        self.state.cfg = Arc::new(Config {
+            per_user_dir,
+            ..(*self.state.cfg).clone()
+        });
     }
 
     fn new_dir(&self) -> PathBuf {
@@ -223,39 +234,60 @@ async fn the_data_kept_in_the_old_folder_can_be_imported_when_the_new_disk_break
 }
 
 #[tokio::test]
-async fn the_data_can_move_back_to_the_first_folder() {
+async fn the_data_can_always_move_back_to_the_per_user_folder() {
     let pc = Pc::open(ids::DIRECTOR).await;
+    let per_user_dir = pc.state.cfg.per_user_dir.clone().unwrap();
+    pc.move_to(&per_user_dir).await;
     pc.move_to(&pc.new_dir()).await;
     pc.rename_club("Quán sau khi chuyển").await;
-    let (status, body) = pc.move_to(pc.first_dir.path()).await;
+    let (status, body) = pc.move_to(&per_user_dir).await;
     assert_eq!(status, StatusCode::OK, "{body}");
     assert_eq!(
-        club_name_in(&pc.first_dir.path().join("bia.db")),
+        club_name_in(&per_user_dir.join("bia.db")),
         "Quán sau khi chuyển"
     );
-    assert_eq!(pc.find_choice().as_deref(), Some(pc.first_dir.path()));
+    assert_eq!(pc.find_choice(), Some(per_user_dir));
 }
 
 #[cfg(unix)]
 #[tokio::test]
-async fn a_new_folder_is_closed_to_others_and_one_with_other_files_keeps_its_access() {
+async fn the_new_folder_is_closed_to_the_other_accounts_of_the_pc() {
     use std::os::unix::fs::PermissionsExt;
 
-    let mode_of = |dir: PathBuf| fs::metadata(dir).unwrap().permissions().mode() & 0o777;
     let pc = Pc::open(ids::DIRECTOR).await;
-    fs::create_dir_all(pc.first_dir.path().join("backups")).unwrap();
-    let shared = pc.other_disk.path().join("shared");
-    fs::create_dir(&shared).unwrap();
-    fs::write(shared.join("notes.txt"), "not ours").unwrap();
-    fs::set_permissions(&shared, fs::Permissions::from_mode(0o755)).unwrap();
+    fs::create_dir_all(pc.new_dir()).unwrap();
+    fs::set_permissions(pc.new_dir(), fs::Permissions::from_mode(0o777)).unwrap();
+    let (status, body) = pc.move_to(&pc.new_dir()).await;
+    assert_eq!(status, StatusCode::OK, "{body}");
+    let mode = fs::metadata(pc.new_dir()).unwrap().permissions().mode();
+    assert_eq!(mode & 0o777, 0o700);
+}
 
-    pc.move_to(&pc.new_dir()).await;
-    let new_modes = ["", "tls", "backups"].map(|name| mode_of(pc.new_dir().join(name)));
-    pc.move_to(&shared).await;
-    let shared_modes = ["", "tls", "backups"].map(|name| mode_of(shared.join(name)));
+#[cfg(unix)]
+#[tokio::test]
+async fn a_link_in_the_place_of_the_new_folder_is_not_followed() {
+    let pc = Pc::open(ids::DIRECTOR).await;
+    let elsewhere = pc.other_disk.path().join("elsewhere");
+    fs::create_dir(&elsewhere).unwrap();
+    std::os::unix::fs::symlink(&elsewhere, pc.new_dir()).unwrap();
+    let (status, _) = pc.move_to(&pc.new_dir()).await;
+    assert_eq!(status, StatusCode::BAD_REQUEST);
+    assert_eq!(list_files(&elsewhere), Vec::<PathBuf>::new());
+}
 
-    assert_eq!(new_modes, [0o700; 3]);
-    assert_eq!(shared_modes, [0o755, 0o700, 0o700]);
+#[tokio::test]
+async fn a_failed_move_back_keeps_what_the_per_user_folder_held() {
+    let pc = Pc::open(ids::DIRECTOR).await;
+    let per_user_dir = pc.state.cfg.per_user_dir.clone().unwrap();
+    let backups = per_user_dir.join("backups");
+    fs::create_dir_all(&backups).unwrap();
+    fs::write(backups.join("bia-20261201.db"), "earlier backup").unwrap();
+    // A folder in the place of the choice file makes the last step of the move fail.
+    fs::create_dir(pc.per_user_root.path().join("BiaManager-data-dir.txt")).unwrap();
+    let (status, _) = pc.move_to(&per_user_dir).await;
+    assert_eq!(status, StatusCode::BAD_REQUEST);
+    assert_eq!(list_files(&per_user_dir), std::slice::from_ref(&backups));
+    assert_eq!(list_files(&backups), [backups.join("bia-20261201.db")]);
 }
 
 #[tokio::test]
@@ -293,6 +325,7 @@ async fn a_folder_that_cannot_hold_the_data_changes_nothing() {
         pc.first_dir.path().join("inside/deeper"),
         taken.clone(),
         file.join("below-a-file"),
+        pc.other_disk.path().to_owned(),
     ] {
         let (status, body) = pc.move_to(&dir).await;
         assert_eq!(status, StatusCode::BAD_REQUEST, "{}: {body}", dir.display());
@@ -307,16 +340,15 @@ async fn a_folder_that_cannot_hold_the_data_changes_nothing() {
 async fn a_move_whose_choice_cannot_be_saved_is_undone_and_can_be_tried_again() {
     let mut pc = Pc::open(ids::DIRECTOR).await;
     let not_there_yet = pc.other_disk.path().join("per-user");
-    pc.state.cfg = Arc::new(Config {
-        per_user_dir: Some(not_there_yet.join("BiaManager")),
-        ..(*pc.state.cfg).clone()
-    });
+    pc.set_per_user_dir(Some(not_there_yet.join("BiaManager")));
     let (failed, _) = pc.move_to(&pc.new_dir()).await;
+    let is_anything_left = pc.new_dir().exists();
     pc.rename_club("Quán vẫn ở chỗ cũ").await;
     let old_name = club_name_in(&pc.first_dir.path().join("bia.db"));
     fs::create_dir(&not_there_yet).unwrap();
     let (retried, body) = pc.move_to(&pc.new_dir()).await;
     assert_eq!(failed, StatusCode::BAD_REQUEST);
+    assert!(!is_anything_left);
     assert_eq!(old_name, "Quán vẫn ở chỗ cũ");
     assert_eq!(retried, StatusCode::OK, "{body}");
 }
@@ -325,10 +357,7 @@ async fn a_move_whose_choice_cannot_be_saved_is_undone_and_can_be_tried_again() 
 async fn a_program_started_with_a_data_folder_argument_keeps_that_folder() {
     let mut pc = Pc::open(ids::DIRECTOR).await;
     let can_move_before = pc.info().await.can_move_data;
-    pc.state.cfg = Arc::new(Config {
-        per_user_dir: None,
-        ..(*pc.state.cfg).clone()
-    });
+    pc.set_per_user_dir(None);
     let (status, _) = pc.move_to(&pc.new_dir()).await;
     assert!(can_move_before);
     assert!(!pc.info().await.can_move_data);

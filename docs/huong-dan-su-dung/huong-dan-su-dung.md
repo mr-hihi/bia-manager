@@ -481,7 +481,7 @@ Vào **Cài đặt > Hệ thống** (có trên máy tính của giám đốc):
 Chỉ giám đốc làm được. Dùng khi muốn chuyển dữ liệu quán sang ổ đĩa khác, ví dụ từ ổ C sang ổ D.
 
 1. Vào **Cài đặt > Hệ thống**, tìm khung **Nơi lưu dữ liệu**.
-2. Nhập đường dẫn đầy đủ vào ô **Thư mục mới**, ví dụ `D:\BiaManager`. Thư mục chưa có thì chương trình tự tạo.
+2. Nhập đường dẫn đầy đủ vào ô **Thư mục mới**, ví dụ `D:\BiaManager`. Thư mục phải mới hoặc đang trống; chưa có thì chương trình tự tạo.
 3. Bấm **Chuyển dữ liệu**, đọc câu hỏi rồi chọn **Xác nhận**. Đừng tắt máy tính hoặc rút ổ đĩa khi đang chuyển.
 4. Khi xong, dòng **Thư mục dữ liệu** ở đầu trang đổi sang thư mục mới. Không cần đăng nhập lại, điện thoại vẫn dùng bình thường.
 
