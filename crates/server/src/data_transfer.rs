@@ -161,11 +161,6 @@ fn prepare_imported(
     if !has_active_director(&tx)? {
         keep_importer_as_director(&tx, current, importer)?;
     }
-    // The link decides which program this PC runs, so it never comes from a file.
-    tx.execute("DELETE FROM meta WHERE key = ?1", [meta_keys::UPDATE_URL])?;
-    if let Some(url) = catalog::find_meta(current, meta_keys::UPDATE_URL)? {
-        catalog::save_meta(&tx, meta_keys::UPDATE_URL, &url)?;
-    }
     tx.execute("DELETE FROM staff_tokens", [])?;
     catalog::save_meta(
         &tx,

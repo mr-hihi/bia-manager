@@ -8,13 +8,20 @@ use std::sync::atomic::{AtomicBool, Ordering};
 use std::thread;
 use std::time::{Duration, Instant};
 
-use bia_core::system::SoftwareUpdate;
+use bia_core::system::{LatestVersion, SoftwareUpdate};
 use tokio::sync::Notify;
 use ureq::Agent;
 use ureq::tls::TlsConfig;
 
 use crate::launcher;
 
+const RUNNING_VERSION: &str = env!("CARGO_PKG_VERSION");
+const VERSION_URL: &str =
+    "https://raw.githubusercontent.com/mr-hihi/bia-manager/main/release/windows/version.txt";
+const PROGRAM_URL: &str =
+    "https://raw.githubusercontent.com/mr-hihi/bia-manager/main/release/windows/bia-manager.exe";
+const VERSION_CHECK_TIMEOUT: Duration = Duration::from_secs(10);
+const MAX_VERSION_BYTES: u64 = 1024;
 const DOWNLOAD_TIMEOUT: Duration = Duration::from_secs(9 * 60);
 const MAX_PROGRAM_BYTES: u64 = 200 * 1024 * 1024;
 const NEW_FILE_SUFFIX: &str = ".new";
@@ -34,8 +41,12 @@ const PRODUCT_NAME: &str = "Quan ly Bi-a";
 pub enum UpdateError {
     #[error("the download failed: {0}")]
     Download(#[from] ureq::Error),
+    #[error("the version file does not hold a version number")]
+    UnreadableVersion,
     #[error("the downloaded file is not the Windows program of this app")]
     NotTheProgram,
+    #[error("the download still gives the program that is running")]
+    NotPublishedYet,
     #[error("the program file cannot be replaced: {0}")]
     Replace(#[from] io::Error),
 }
@@ -64,14 +75,57 @@ impl Updater {
     }
 }
 
-pub fn install_latest(exe: &Path, url: &str) -> Result<SoftwareUpdate, UpdateError> {
-    let program = download(url)?;
+#[derive(Debug, Clone)]
+pub struct ReleaseSource {
+    version_url: String,
+    program_url: String,
+}
+
+impl ReleaseSource {
+    pub fn on_github() -> ReleaseSource {
+        ReleaseSource {
+            version_url: String::from(VERSION_URL),
+            program_url: String::from(PROGRAM_URL),
+        }
+    }
+}
+
+pub fn check_latest_version(source: &ReleaseSource) -> Result<LatestVersion, UpdateError> {
+    let file = download(
+        &source.version_url,
+        VERSION_CHECK_TIMEOUT,
+        MAX_VERSION_BYTES,
+    )?;
+    let version = std::str::from_utf8(&file)
+        .map_err(|_| UpdateError::UnreadableVersion)?
+        .trim();
+    let latest = parse_version(version).ok_or(UpdateError::UnreadableVersion)?;
+    Ok(LatestVersion {
+        version: version.to_owned(),
+        is_newer: parse_version(RUNNING_VERSION).is_none_or(|running| latest > running),
+    })
+}
+
+fn parse_version(version: &str) -> Option<[u32; 3]> {
+    let numbers: Vec<u32> = version
+        .split('.')
+        .map(|number| number.parse().ok())
+        .collect::<Option<_>>()?;
+    numbers.try_into().ok()
+}
+
+pub fn install_latest(exe: &Path, source: &ReleaseSource) -> Result<SoftwareUpdate, UpdateError> {
+    if !check_latest_version(source)?.is_newer {
+        return Ok(SoftwareUpdate::AlreadyLatest);
+    }
+    let program = download(&source.program_url, DOWNLOAD_TIMEOUT, MAX_PROGRAM_BYTES)?;
     if !is_this_app_for_windows(&program) {
         return Err(UpdateError::NotTheProgram);
     }
     forget_failed_version(exe)?;
+    // GitHub caches each file for a few minutes, so a new version file can come with the old program.
     if program == fs::read(exe)? {
-        return Ok(SoftwareUpdate::AlreadyLatest);
+        return Err(UpdateError::NotPublishedYet);
     }
     replace_program(exe, &program)?;
     tracing::info!("Installed a new version of {} bytes", program.len());
@@ -89,7 +143,7 @@ fn forget_failed_version(exe: &Path) -> io::Result<()> {
     }
 }
 
-fn download(url: &str) -> Result<Vec<u8>, ureq::Error> {
+fn download(url: &str, timeout: Duration, max_bytes: u64) -> Result<Vec<u8>, ureq::Error> {
     #[expect(
         deprecated,
         reason = "aws-lc, the suggested provider, needs CMake and NASM on the Windows build machine"
@@ -99,7 +153,7 @@ fn download(url: &str) -> Result<Vec<u8>, ureq::Error> {
         .unversioned_rustls_crypto_provider(Arc::new(crypto))
         .build();
     let agent: Agent = Agent::config_builder()
-        .timeout_global(Some(DOWNLOAD_TIMEOUT))
+        .timeout_global(Some(timeout))
         .https_only(url.starts_with("https://"))
         .tls_config(tls)
         .build()
@@ -109,7 +163,7 @@ fn download(url: &str) -> Result<Vec<u8>, ureq::Error> {
         .call()?
         .body_mut()
         .with_config()
-        .limit(MAX_PROGRAM_BYTES)
+        .limit(max_bytes)
         .read_to_vec()
 }
 
@@ -215,8 +269,9 @@ pub(crate) mod test_support {
     use std::net::TcpListener;
     use std::thread;
 
-    use super::{DOS_MAGIC, PE_OFFSET_AT, PE_X64_HEADER, PRODUCT_NAME};
+    use super::{DOS_MAGIC, PE_OFFSET_AT, PE_X64_HEADER, PRODUCT_NAME, ReleaseSource};
 
+    pub const NEWER_VERSION: &str = "999.0.0";
     const PE_OFFSET: u32 = 0x80;
 
     pub fn windows_program(content: &str) -> Vec<u8> {
@@ -228,6 +283,13 @@ pub(crate) mod test_support {
         file.extend(PRODUCT_NAME.encode_utf16().flat_map(u16::to_le_bytes));
         file.extend(content.as_bytes());
         file
+    }
+
+    pub fn serve_release(version: &str, program: Vec<u8>) -> ReleaseSource {
+        ReleaseSource {
+            version_url: serve_file(version.as_bytes().to_vec()),
+            program_url: serve_file(program),
+        }
     }
 
     pub fn serve_file(file: Vec<u8>) -> String {
@@ -253,7 +315,9 @@ pub(crate) mod test_support {
 mod tests {
     use tempfile::TempDir;
 
-    use super::test_support::{serve_file, serve_reply, windows_program};
+    use super::test_support::{
+        NEWER_VERSION, serve_file, serve_release, serve_reply, windows_program,
+    };
     use super::*;
 
     fn dir_with_running_program() -> (TempDir, PathBuf) {
@@ -275,7 +339,8 @@ mod tests {
     #[test]
     fn a_new_version_takes_the_place_of_the_program_and_the_previous_one_is_kept() {
         let (dir, exe) = dir_with_running_program();
-        let update = install_latest(&exe, &serve_file(windows_program("next"))).unwrap();
+        let update =
+            install_latest(&exe, &serve_release(NEWER_VERSION, windows_program("next"))).unwrap();
         assert_eq!(update, SoftwareUpdate::Restarting);
         assert_eq!(fs::read(&exe).unwrap(), windows_program("next"));
         assert_eq!(
@@ -286,20 +351,61 @@ mod tests {
     }
 
     #[test]
-    fn the_same_version_leaves_the_program_folder_as_it_is() {
+    fn the_program_already_running_leaves_the_folder_as_it_is() {
         let (dir, exe) = dir_with_running_program();
-        let update = install_latest(&exe, &serve_file(windows_program("running"))).unwrap();
-        assert_eq!(update, SoftwareUpdate::AlreadyLatest);
+        let source = serve_release(NEWER_VERSION, windows_program("running"));
+        let error = install_latest(&exe, &source).unwrap_err();
+        assert!(matches!(error, UpdateError::NotPublishedYet));
         assert_eq!(list_files(&dir), ["bia-manager.exe"]);
+    }
+
+    #[test]
+    fn a_version_that_is_not_newer_is_never_installed() {
+        for version in [RUNNING_VERSION, "0.0.1"] {
+            let (dir, exe) = dir_with_running_program();
+            let source = serve_release(version, windows_program("next"));
+            let update = install_latest(&exe, &source).unwrap();
+            assert_eq!(update, SoftwareUpdate::AlreadyLatest);
+            assert_eq!(list_files(&dir), ["bia-manager.exe"]);
+        }
+    }
+
+    #[test]
+    fn only_a_higher_version_number_is_newer() {
+        let check = |version: &str| {
+            check_latest_version(&serve_release(version, Vec::new())).map(|latest| latest.is_newer)
+        };
+        assert!(check(&format!("{NEWER_VERSION}\r\n")).unwrap());
+        assert!(!check(RUNNING_VERSION).unwrap());
+        assert!(!check("0.0.99").unwrap());
+        assert!(parse_version("0.10.0") > parse_version("0.9.9"));
+    }
+
+    #[test]
+    fn a_file_without_a_version_number_is_refused() {
+        for file in ["", "1.2", "1.2.3.4", "v1.2.3", "<html>Not found</html>"] {
+            let check = check_latest_version(&serve_release(file, Vec::new()));
+            assert!(
+                matches!(check, Err(UpdateError::UnreadableVersion)),
+                "{file}"
+            );
+        }
     }
 
     #[test]
     fn a_page_an_error_or_a_cut_download_never_replaces_the_program() {
         let next = windows_program("next");
         let (dir, exe) = dir_with_running_program();
-        let install = |url: String| install_latest(&exe, &url).unwrap_err();
+        let install = |program_url: String| {
+            let version_url = serve_file(NEWER_VERSION.as_bytes().to_vec());
+            let source = ReleaseSource {
+                version_url,
+                program_url,
+            };
+            install_latest(&exe, &source).unwrap_err()
+        };
         assert!(matches!(
-            install(serve_file(b"<html>Virus scan warning</html>".to_vec())),
+            install(serve_file(b"<html>Not the program</html>".to_vec())),
             UpdateError::NotTheProgram
         ));
         assert!(matches!(
@@ -372,8 +478,8 @@ mod tests {
     fn the_next_update_forgets_the_version_that_did_not_run() {
         let (dir, exe) = dir_with_running_program();
         fs::write(with_suffix(&exe, FAILED_FILE_SUFFIX), "failed").unwrap();
-        install_latest(&exe, &serve_file(windows_program("running"))).unwrap();
+        install_latest(&exe, &serve_release(NEWER_VERSION, windows_program("next"))).unwrap();
         assert!(!is_rolled_back(&exe));
-        assert_eq!(list_files(&dir), ["bia-manager.exe"]);
+        assert_eq!(list_files(&dir), ["bia-manager.exe", "bia-manager.exe.old"]);
     }
 }

@@ -18,6 +18,7 @@ cargo build --release -p bia-server --target "$TARGET"
 
 mkdir -p "$OUT_DIR"
 cp "${CARGO_TARGET_DIR:-target}/$TARGET/release/$EXE_NAME" "$OUT_DIR/$EXE_NAME"
+cargo pkgid -p bia-server | sed 's/.*[#@]//' > "$OUT_DIR/version.txt"
 ls -l "$OUT_DIR/$EXE_NAME"
 
 llvm-objdump -f "$OUT_DIR/$EXE_NAME"

@@ -195,26 +195,6 @@ async fn a_file_without_a_director_keeps_the_one_who_imports_it() {
 }
 
 #[tokio::test]
-async fn the_download_link_of_the_pc_never_comes_from_the_file() {
-    let pc = Pc::open(ids::DIRECTOR, "Quán").await;
-    let path = pc.dir.path().join("other-link.db");
-    std::fs::write(&path, pc.export().await).unwrap();
-    Connection::open(&path)
-        .unwrap()
-        .execute_batch(r#"INSERT INTO meta VALUES ('update_url', '"https://example.com/x.exe"')"#)
-        .unwrap();
-    let file = std::fs::read(&path).unwrap();
-    let (status, _) = pc.send(Method::PUT, paths::DATA_IMPORT, file).await;
-    assert_eq!(status, StatusCode::NO_CONTENT);
-    let link = pc
-        .state
-        .db
-        .call(|conn| catalog::find_meta(conn, "update_url"))
-        .await;
-    assert_eq!(link, Ok(None));
-}
-
-#[tokio::test]
 async fn a_file_whose_schema_was_altered_is_refused() {
     let pc = Pc::open(ids::DIRECTOR, "Quán").await;
     let path = pc.dir.path().join("schema.db");

@@ -1752,10 +1752,6 @@ button {
   margin-top: var(--space-4);
 }
 
-.update-source {
-  margin-bottom: var(--space-4);
-}
-
 .connect-steps {
   display: grid;
   grid-template-columns: repeat(auto-fit, minmax(min(100%, 260px), 1fr));
@@ -2754,7 +2750,8 @@ button {
   margin-top: var(--space-4);
 }
 
-.data-transfer-actions {
+.data-transfer-actions,
+.system-update-actions {
   display: flex;
   flex-wrap: wrap;
   gap: var(--space-3);

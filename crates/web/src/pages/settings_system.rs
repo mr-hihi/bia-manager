@@ -5,20 +5,22 @@ use bia_core::ids::UtcMs;
 use bia_core::perm;
 use bia_core::sync::{HealthReply, paths};
 use bia_core::system::{
-    Autostart, BackupEntry, FirewallState, SoftwareUpdate, SystemInfo, UpdateSource,
+    Autostart, BackupEntry, FirewallState, LatestVersion, SoftwareUpdate, SystemInfo,
 };
 use leptos::prelude::*;
 use leptos::task::spawn_local;
 
-use crate::api::{ApiClient, use_api};
+use crate::api::{ApiClient, ApiError, use_api};
 use crate::app_update::reload_page;
 use crate::components::data_transfer::DataTransfer;
 use crate::shell::{Banner, BannerKind};
 use crate::sync::use_sync;
-use crate::ui::{ConfirmDialog, Field, RequirePerm, ToastKind, render_table, use_toast};
+use crate::ui::{ConfirmDialog, RequirePerm, ToastKind, render_table, use_toast};
 
 // Windows takes about 4 seconds to list its firewall rules, more on a slow or busy PC.
 const SYSTEM_INFO_TIMEOUT_MS: u32 = 30_000;
+// Longer than the 10 seconds the server waits for GitHub.
+const VERSION_CHECK_TIMEOUT_MS: u32 = 15_000;
 const NO_LAN_IP_TEXT: &str = "Chưa có IP mạng LAN";
 const BACKUP_HEADERS: [&str; 3] = ["Tệp sao lưu", "Dung lượng", "Lúc sao lưu"];
 const NO_BACKUPS_TEXT: &str = "Chưa có bản sao lưu nào — chương trình sao lưu mỗi ngày";
@@ -37,9 +39,8 @@ const UPDATE_RESTARTING_TEXT: &str =
     "Đã cài bản mới, đang khởi động lại chương trình. Trang này sẽ tự tải lại.";
 const UPDATE_NOT_BACK_TEXT: &str = "Chương trình chưa chạy lại sau khi cập nhật. Hãy mở lại chương trình trên máy tính rồi tải lại trang này.";
 const UPDATE_ROLLED_BACK_TEXT: &str = "Bản mới tải về không chạy được nên chương trình đã quay về bản cũ. Dữ liệu không bị ảnh hưởng.";
-const UPDATE_URL_LABEL: &str = "Link tải bản mới";
-const UPDATE_URL_HINT: &str = "Link https tải thẳng tệp bia-manager.exe. Chỉ dùng link của người đáng tin: chương trình tải về sẽ chạy trên máy này.";
-const UPDATE_URL_SAVED_TEXT: &str = "Đã lưu link tải bản mới";
+const CHECK_VERSION_BUTTON_TEXT: &str = "Kiểm tra bản mới";
+const CHECKING_VERSION_TEXT: &str = "Đang kiểm tra bản mới…";
 const ALREADY_LATEST_TEXT: &str = "Đang dùng bản mới nhất rồi";
 const RESTART_CHECK_INTERVAL: Duration = Duration::from_secs(2);
 const RESTART_CHECKS: u32 = 60;
@@ -67,6 +68,21 @@ fn describe_update_step(step: UpdateStep) -> Option<(&'static str, BannerKind)> 
         UpdateStep::Restarting => Some((UPDATE_RESTARTING_TEXT, BannerKind::Info)),
         UpdateStep::NotBack => Some((UPDATE_NOT_BACK_TEXT, BannerKind::Error)),
     }
+}
+
+type VersionCheck = Result<LatestVersion, ApiError>;
+
+fn describe_latest(check: Option<&VersionCheck>) -> String {
+    match check {
+        None => String::from(CHECKING_VERSION_TEXT),
+        Some(Ok(latest)) if latest.is_newer => format!("Có bản mới: {}", latest.version),
+        Some(Ok(_)) => String::from(ALREADY_LATEST_TEXT),
+        Some(Err(error)) => format!("Không kiểm tra được bản mới: {error}"),
+    }
+}
+
+fn offers_newer_version(check: &Option<VersionCheck>) -> bool {
+    matches!(check, Some(Ok(latest)) if latest.is_newer)
 }
 
 fn describe_firewall(state: FirewallState) -> Option<&'static str> {
@@ -166,7 +182,7 @@ fn SystemDetails(info: SystemInfo) -> impl IntoView {
         .map(|state| view! { <FirewallNotice state /> });
     let update = info
         .can_update
-        .then(|| view! { <UpdateControl is_rolled_back=info.is_update_rolled_back saved_url=info.update_url /> });
+        .then(|| view! { <UpdateControl is_rolled_back=info.is_update_rolled_back /> });
     view! {
         <article class="card">
             <dl class="system-facts">
@@ -252,8 +268,18 @@ fn reload_once_restarted(api: ApiClient, step: RwSignal<UpdateStep>, checks_left
     );
 }
 
+fn check_latest_version(api: ApiClient, latest: RwSignal<Option<VersionCheck>>) {
+    latest.set(None);
+    spawn_local(async move {
+        let check = api
+            .get_with_timeout(paths::SYSTEM_LATEST_VERSION, VERSION_CHECK_TIMEOUT_MS)
+            .await;
+        latest.set(Some(check));
+    });
+}
+
 #[component]
-fn UpdateControl(is_rolled_back: bool, saved_url: String) -> impl IntoView {
+fn UpdateControl(is_rolled_back: bool) -> impl IntoView {
     let api = use_api();
     let toast = use_toast();
     let step = RwSignal::new(if is_rolled_back {
@@ -262,33 +288,8 @@ fn UpdateControl(is_rolled_back: bool, saved_url: String) -> impl IntoView {
         UpdateStep::Idle
     });
     let is_confirm_open = RwSignal::new(false);
-    let typed_url = RwSignal::new(saved_url.clone());
-    let saved_url = RwSignal::new(saved_url);
-    let is_saving_url = RwSignal::new(false);
-    let save_url = move |event: leptos::ev::SubmitEvent| {
-        event.prevent_default();
-        is_saving_url.set(true);
-        spawn_local(async move {
-            let request = UpdateSource {
-                url: typed_url.get_untracked(),
-            };
-            match api
-                .put::<_, UpdateSource>(paths::SYSTEM_UPDATE_SOURCE, &request)
-                .await
-            {
-                Ok(source) => {
-                    typed_url.set(source.url.clone());
-                    saved_url.set(source.url);
-                    toast.show(String::from(UPDATE_URL_SAVED_TEXT), ToastKind::Success);
-                }
-                Err(error) => toast.show(
-                    format!("Không lưu được link tải: {error}"),
-                    ToastKind::Error,
-                ),
-            }
-            is_saving_url.set(false);
-        });
-    };
+    let latest = RwSignal::new(None);
+    check_latest_version(api, latest);
     let progress = Signal::derive(move || {
         describe_update_step(step.get()).map(|(text, kind)| (text.to_owned(), kind))
     });
@@ -320,23 +321,25 @@ fn UpdateControl(is_rolled_back: bool, saved_url: String) -> impl IntoView {
     view! {
         <div class="system-update">
             <Banner message=progress />
-            <form class="update-source" novalidate on:submit=save_url>
-                <Field label=UPDATE_URL_LABEL>
-                    <input type="url" name="update_url" bind:value=typed_url />
-                </Field>
-                <p>{UPDATE_URL_HINT}</p>
-                <button type="submit" class="button" disabled=move || is_saving_url.get()>
-                    "Lưu link"
+            <p role="status">{move || latest.with(|latest| describe_latest(latest.as_ref()))}</p>
+            <div class="system-update-actions">
+                <button
+                    type="button"
+                    class="button"
+                    disabled=move || step.get().is_busy() || latest.with(Option::is_none)
+                    on:click=move |_| check_latest_version(api, latest)
+                >
+                    {CHECK_VERSION_BUTTON_TEXT}
                 </button>
-            </form>
-            <button
-                type="button"
-                class="button"
-                disabled=move || step.get().is_busy() || saved_url.with(String::is_empty)
-                on:click=move |_| is_confirm_open.set(true)
-            >
-                {UPDATE_BUTTON_TEXT}
-            </button>
+                <button
+                    type="button"
+                    class="button button-primary"
+                    disabled=move || step.get().is_busy() || !latest.with(offers_newer_version)
+                    on:click=move |_| is_confirm_open.set(true)
+                >
+                    {UPDATE_BUTTON_TEXT}
+                </button>
+            </div>
         </div>
         <ConfirmDialog
             open=is_confirm_open
@@ -460,6 +463,32 @@ mod tests {
                 (true, Some((UPDATE_DOWNLOADING_TEXT, BannerKind::Info))),
                 (true, Some((UPDATE_RESTARTING_TEXT, BannerKind::Info))),
                 (false, Some((UPDATE_NOT_BACK_TEXT, BannerKind::Error))),
+            ]
+        );
+    }
+
+    #[test]
+    fn the_update_is_offered_only_when_the_check_finds_a_newer_version() {
+        let found = |version: &str, is_newer| {
+            Some(Ok(LatestVersion {
+                version: version.to_owned(),
+                is_newer,
+            }))
+        };
+        let failed = Some(Err(ApiError::Network));
+        assert_eq!(
+            [None, found("0.3.0", true), found("0.2.0", false), failed].map(|check| (
+                describe_latest(check.as_ref()),
+                offers_newer_version(&check)
+            )),
+            [
+                (String::from(CHECKING_VERSION_TEXT), false),
+                (String::from("Có bản mới: 0.3.0"), true),
+                (String::from(ALREADY_LATEST_TEXT), false),
+                (
+                    String::from("Không kiểm tra được bản mới: Không kết nối được máy chủ"),
+                    false
+                ),
             ]
         );
     }

@@ -32,15 +32,14 @@ pub struct SystemInfo {
     pub firewall: Option<FirewallState>,
     pub can_update: bool,
     pub is_update_rolled_back: bool,
-    /// Empty until the director fills it in.
-    pub update_url: String,
     pub can_transfer_data: bool,
     pub backups: Vec<BackupEntry>,
 }
 
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
-pub struct UpdateSource {
-    pub url: String,
+pub struct LatestVersion {
+    pub version: String,
+    pub is_newer: bool,
 }
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
@@ -68,7 +67,6 @@ mod tests {
             firewall: None,
             can_update: false,
             is_update_rolled_back: false,
-            update_url: String::new(),
             can_transfer_data: false,
             backups: vec![BackupEntry {
                 name: String::from("bia-20261219.db"),
@@ -91,7 +89,6 @@ mod tests {
                 "firewall": null,
                 "can_update": false,
                 "is_update_rolled_back": false,
-                "update_url": "",
                 "can_transfer_data": false,
                 "backups": [{ "name": "bia-20261219.db", "size": 4096, "at": 1000 }],
             })

@@ -4,7 +4,7 @@ Management app for a billiard club. One Rust program runs on the counter PC (Win
 
 ## Download
 
-The Windows executable is [`release/windows/bia-manager.exe`](release/windows/bia-manager.exe).
+The Windows executable is [`release/windows/bia-manager.exe`](release/windows/bia-manager.exe); [`release/windows/version.txt`](release/windows/version.txt) holds its version.
 
 ## Layout
 
@@ -32,7 +32,7 @@ Every script changes to the repository root first, so it runs from any directory
 |---|---|
 | `scripts/check.sh` | The gate: `cargo fmt --check`, clippy with warnings denied for the host and for `wasm32-unknown-unknown`, the unit tests, and the web build. The server steps run after the web build, because the server embeds `crates/web/dist/`. |
 | `scripts/build-web.sh` | Builds the browser UI with `trunk build --release` into `crates/web/dist/`. The first run downloads the matching `wasm-bindgen` and `wasm-opt` into trunk's cache. |
-| `scripts/build-windows.sh` | Builds and checks `dist/windows/bia-manager.exe`; runs on Windows only, see **Build for Windows**. |
+| `scripts/build-windows.sh` | Builds and checks `dist/windows/bia-manager.exe` and writes its version to `dist/windows/version.txt`; runs on Windows only, see **Build for Windows**. |
 | `scripts/dev.sh` | Builds the browser UI, then runs the server without opening a browser. Arguments pass through to `bia-manager`; give `--data-dir` as an absolute path, since the script runs from the repository root. The data folder holds the database `bia.db`, the daily logs `logs/bia-manager.<date>.log` and, in the default `--lan-mode https`, the club's local certificate authority and server certificate under `tls/`. |
 
 ## Build for Windows
@@ -68,15 +68,28 @@ The program ships with a made-up sample club. A real club's name, phone, address
 
 The page **Hệ thống** has **Xuất dữ liệu** and **Nhập dữ liệu từ file**, for the director only. The export is one `.db` file with everything in the database: bills, menu and photos, stock, customers, staff accounts (passwords hashed), payroll and settings. It does not hold the certificates under `tls/`, so phones install the certificate again when the club moves to another PC.
 
-An import replaces the whole database; it does not merge. The server first checks that the file is an export of this program and not of a newer version, keeps the current data as `backups/truoc-khi-nhap-<time>.db`, then loads the file and signs everyone out. The download link of the program stays the one of this PC, and when the file has no active director the one who imports it keeps their account. Keep export files private and never commit them.
+An import replaces the whole database; it does not merge. The server first checks that the file is an export of this program and not of a newer version, keeps the current data as `backups/truoc-khi-nhap-<time>.db`, then loads the file and signs everyone out. When the file has no active director, the one who imports it keeps their account. Keep export files private and never commit them.
 
 ## Updating the program
 
-The page **Hệ thống** (Windows only) has the button **Cập nhật phần mềm**. Nothing updates on its own: after a confirmation the server downloads the newest `bia-manager.exe`, checks that the file is the x64 Windows program of this app, puts it in place of the running one and starts it again with the same arguments. The data folder is not touched, and phones keep working during the restart. A file identical to the running program changes nothing.
+On Windows, the page **Hệ thống** tells the director whether a newer version exists. When the page opens, or on **Kiểm tra bản mới**, the server reads `version.txt` from this repository and compares it with its own version:
+
+- `https://raw.githubusercontent.com/mr-hihi/bia-manager/main/release/windows/version.txt`
+- `https://raw.githubusercontent.com/mr-hihi/bia-manager/main/release/windows/bia-manager.exe`
+
+**Cập nhật phần mềm** is enabled only when that version is higher. Nothing updates on its own: after a confirmation the server downloads `bia-manager.exe`, checks that the file is the x64 Windows program of this app, puts it in place of the running one and starts it again with the same arguments. The data folder is not touched, and phones keep working during the restart.
 
 The previous program stays beside the new one as `bia-manager.exe.old`. If the new version exits before it answers, the server puts the previous one back and starts it, and the page shows a warning; the version that failed stays as `bia-manager.exe.failed` until the next update and the log records why. To go back by hand, close the program, delete `bia-manager.exe` and rename `bia-manager.exe.old` to `bia-manager.exe`.
 
-The download link is a setting: the director types it into **Link tải bản mới** on the same page, and the button stays disabled until a link is saved. Only the director sees the link and the button, and each change of the link is written to the activity log. It must be an `https://` link that returns the file itself, not a page about it. For a file shared on Google Drive that is `https://drive.usercontent.google.com/download?id=<file id>&export=download&confirm=t`; publish a version there with **Manage versions → Upload new version** on the same file, because a separate upload gets another id. The download is not signed, so whoever can edit that file decides what the counter PC runs.
+Both links are fixed in the program, so no setting can point the counter PC at another file. The download is not signed: whoever can push to `main` decides what the counter PC runs.
+
+To publish a version:
+
+1. Raise `version` under `[workspace.package]` in `Cargo.toml`. A build that keeps the old number is never offered.
+2. Build with `scripts/build-windows.sh`.
+3. Copy `bia-manager.exe` and `version.txt` from `dist/windows/` to `release/windows/`, and push both to `main` in one commit. GitHub caches the raw files for about five minutes.
+
+A program older than 0.2.0 has no version check. On such a PC, paste the `bia-manager.exe` link above into **Link tải bản mới** on the page **Hệ thống**, save it and press **Cập nhật phần mềm** once.
 
 ## Phones on the LAN
 

@@ -1,30 +1,22 @@
 use std::io;
-use std::net::{Ipv4Addr, SocketAddr};
+use std::net::Ipv4Addr;
 use std::path::PathBuf;
 
-use axum::extract::{ConnectInfo, State};
+use axum::extract::State;
 use axum::routing::{get, post, put};
 use axum::{Json, Router};
 use bia_core::perm;
 use bia_core::sync::paths;
-use bia_core::system::{Autostart, FirewallState, SoftwareUpdate, SystemInfo, UpdateSource};
+use bia_core::system::{Autostart, FirewallState, LatestVersion, SoftwareUpdate, SystemInfo};
 
-use super::admin_edit::{AdminCaller, Change};
 use super::data_transfer::{is_director, require_director};
 use crate::app::{AppState, run_to_completion};
 use crate::auth::CurrentStaff;
 use crate::error::{ApiError, ApiResult, codes};
-use crate::software_update::{self, UpdateError};
-use crate::store::audit::{actions, tables};
-use crate::store::catalog::{self, meta_keys};
-use crate::store::to_json_column;
+use crate::software_update::{self, ReleaseSource, UpdateError};
 use crate::{autostart, backup, firewall};
 
 const CAN_UPDATE: bool = cfg!(windows);
-const HTTPS_PREFIX: &str = "https://";
-const MAX_UPDATE_URL_CHARS: usize = 500;
-const NO_UPDATE_URL: &str =
-    "Chưa có link tải bản mới: nhập link rồi bấm Lưu link trước khi cập nhật";
 
 pub fn routes() -> Router<AppState> {
     Router::new()
@@ -32,7 +24,7 @@ pub fn routes() -> Router<AppState> {
         .route(paths::SYSTEM_AUTOSTART, put(put_autostart))
         .route(paths::SYSTEM_FIREWALL, post(post_firewall_allow))
         .route(paths::SYSTEM_UPDATE, post(post_update))
-        .route(paths::SYSTEM_UPDATE_SOURCE, put(put_update_source))
+        .route(paths::SYSTEM_LATEST_VERSION, get(get_latest_version))
 }
 
 async fn get_system_info(
@@ -51,11 +43,6 @@ async fn get_system_info(
     })
     .await?;
     let is_director = is_director(&state, &staff).await?;
-    let update_url = if is_director {
-        find_update_url(&state).await?
-    } else {
-        String::new()
-    };
     Ok(Json(SystemInfo {
         version: String::from(env!("CARGO_PKG_VERSION")),
         data_dir: state.cfg.data_dir.display().to_string(),
@@ -70,7 +57,6 @@ async fn get_system_info(
         firewall,
         can_update: CAN_UPDATE && is_director,
         is_update_rolled_back,
-        update_url,
         can_transfer_data: is_director,
         backups,
     }))
@@ -111,80 +97,31 @@ async fn post_update(
             io::ErrorKind::Unsupported,
         )));
     }
-    let url = find_update_url(&state).await?;
-    if url.is_empty() {
-        return Err(ApiError::bad_request(codes::UPDATE_FAILED, NO_UPDATE_URL));
-    }
     tracing::info!(staff = %staff.id, "Updating the program");
     let exe = std::env::current_exe().map_err(ApiError::internal)?;
-    run_to_completion(update_program(state, exe, url))
+    run_to_completion(update_program(state, exe, ReleaseSource::on_github()))
         .await
         .map(Json)
 }
 
-// The link decides which program the counter PC runs, so no permission a role can be given opens it.
-async fn put_update_source(
+async fn get_latest_version(
     staff: CurrentStaff,
     State(state): State<AppState>,
-    ConnectInfo(client): ConnectInfo<SocketAddr>,
-    Json(request): Json<UpdateSource>,
-) -> ApiResult<Json<UpdateSource>> {
+) -> ApiResult<Json<LatestVersion>> {
     require_director(&state, &staff).await?;
-    let source = UpdateSource {
-        url: normalize_update_url(&request.url)?,
-    };
-    let json = to_json_column(&source.url)?;
-    let caller = AdminCaller::new(&staff, client);
-    state
-        .db
-        .call(move |conn| {
-            let tx = conn.transaction()?;
-            catalog::save_meta(&tx, meta_keys::UPDATE_URL, &json)?;
-            caller.record(
-                &tx,
-                Change {
-                    action: actions::DATA_EDIT,
-                    table_name: tables::CLUB,
-                    record_id: String::from(meta_keys::UPDATE_URL),
-                    description: String::from("Đổi link tải bản mới"),
-                },
-            )?;
-            tx.commit()?;
-            Ok(())
-        })
-        .await?;
-    tracing::info!(staff = %staff.id, "Saved the download link of the program");
-    Ok(Json(source))
+    let source = ReleaseSource::on_github();
+    tokio::task::spawn_blocking(move || software_update::check_latest_version(&source))
+        .await
+        .map_err(ApiError::internal)?
+        .map(Json)
+        .map_err(describe_update_error)
 }
 
-async fn find_update_url(state: &AppState) -> ApiResult<String> {
-    let json = state
-        .db
-        .call(|conn| catalog::find_meta(conn, meta_keys::UPDATE_URL))
-        .await?;
-    json.map_or_else(
-        || Ok(String::new()),
-        |json| serde_json::from_str(&json).map_err(ApiError::internal),
-    )
-}
-
-fn normalize_update_url(url: &str) -> ApiResult<String> {
-    let url = url.trim();
-    let is_valid = url.is_empty()
-        || (url.len() > HTTPS_PREFIX.len()
-            && url.starts_with(HTTPS_PREFIX)
-            && url.chars().count() <= MAX_UPDATE_URL_CHARS
-            && !url.contains(char::is_whitespace));
-    if !is_valid {
-        return Err(ApiError::bad_request(
-            codes::INVALID_INPUT,
-            "Link tải phải bắt đầu bằng https://, không có dấu cách, tối đa 500 ký tự",
-        ));
-    }
-    Ok(url.to_owned())
-}
-
-async fn update_program(state: AppState, exe: PathBuf, url: String) -> ApiResult<SoftwareUpdate> {
+async fn update_program(
+    state: AppState,
+    exe: PathBuf,
+    source: ReleaseSource,
+) -> ApiResult<SoftwareUpdate> {
     if !state.updater.try_begin() {
         return Err(ApiError::conflict(
             codes::UPDATE_RUNNING,
@@ -192,7 +129,7 @@ async fn update_program(state: AppState, exe: PathBuf, url: String) -> ApiResult
         ));
     }
     let update =
-        tokio::task::spawn_blocking(move || software_update::install_latest(&exe, &url)).await;
+        tokio::task::spawn_blocking(move || software_update::install_latest(&exe, &source)).await;
     let update = match update {
         Ok(update) => update.map_err(describe_update_error),
         Err(error) => Err(ApiError::internal(error)),
@@ -205,13 +142,19 @@ async fn update_program(state: AppState, exe: PathBuf, url: String) -> ApiResult
 }
 
 fn describe_update_error(error: UpdateError) -> ApiError {
-    tracing::error!("Cannot update the program: {error}");
+    tracing::error!("Cannot check or install the latest version: {error}");
     let message = match error {
         UpdateError::Download(_) => {
-            "Không tải được bản mới: kiểm tra mạng Internet của máy tính và link tải rồi thử lại"
+            "Không kết nối được tới GitHub để lấy bản mới: kiểm tra mạng Internet của máy tính rồi thử lại"
+        }
+        UpdateError::UnreadableVersion => {
+            "Không đọc được số phiên bản mới trên GitHub, vui lòng thử lại sau"
         }
         UpdateError::NotTheProgram => {
             "Tệp tải về không phải chương trình Quản lý Bi-a nên không cài, bản đang chạy vẫn giữ nguyên"
+        }
+        UpdateError::NotPublishedYet => {
+            "GitHub chưa kịp đưa tệp của bản mới lên, vui lòng thử lại sau 5 phút"
         }
         UpdateError::Replace(_) => {
             "Không thay được tệp chương trình: kiểm tra quyền ghi vào thư mục chứa chương trình và dung lượng ổ đĩa"
@@ -278,6 +221,7 @@ fn describe_io_error(error: io::Error) -> ApiError {
 #[cfg(test)]
 mod tests {
     use std::fs;
+    use std::net::SocketAddr;
     use std::time::Duration;
 
     use axum::body::{Body, to_bytes};
@@ -292,7 +236,8 @@ mod tests {
     use super::*;
     use crate::app::router;
     use crate::app::test_support::{open_state_with_token, open_test_state};
-    use crate::software_update::test_support::{serve_file, windows_program};
+    use crate::software_update::test_support::{NEWER_VERSION, serve_release, windows_program};
+    use crate::store::catalog;
 
     const BACKUP_NAMES: [&str; 2] = ["bia-20261218.db", "bia-20261219.db"];
 
@@ -363,12 +308,7 @@ mod tests {
             .0,
             send(
                 &state,
-                request(
-                    Method::PUT,
-                    paths::SYSTEM_UPDATE_SOURCE,
-                    &token,
-                    r#"{"url":""}"#,
-                ),
+                request(Method::GET, paths::SYSTEM_LATEST_VERSION, &token, ""),
             )
             .await
             .0,
@@ -454,27 +394,6 @@ mod tests {
     }
 
     #[tokio::test]
-    async fn the_download_link_is_empty_until_the_director_saves_one() {
-        let (_dir, state, token) = open_state_with_token(ids::DIRECTOR).await;
-        let before = find_update_url(&state).await;
-        let (status, saved) = send(
-            &state,
-            request(
-                Method::PUT,
-                paths::SYSTEM_UPDATE_SOURCE,
-                &token,
-                r#"{"url":" https://example.com/bia-manager.exe "}"#,
-            ),
-        )
-        .await;
-        let (_, info) = send(&state, request(Method::GET, paths::SYSTEM_INFO, &token, "")).await;
-        assert_eq!(before, Ok(String::new()));
-        assert_eq!(status, StatusCode::OK);
-        assert_eq!(saved["url"], "https://example.com/bia-manager.exe");
-        assert_eq!(info["update_url"], saved["url"]);
-    }
-
-    #[tokio::test]
     async fn the_club_settings_permission_alone_cannot_change_the_program() {
         let (_dir, state, token) = open_state_with_token(ids::CASHIER).await;
         state
@@ -489,37 +408,18 @@ mod tests {
             .await
             .unwrap();
         let info = send(&state, request(Method::GET, paths::SYSTEM_INFO, &token, "")).await;
-        let source = request(
-            Method::PUT,
-            paths::SYSTEM_UPDATE_SOURCE,
-            &token,
-            r#"{"url":"https://example.com/other.exe"}"#,
-        );
+        let check = request(Method::GET, paths::SYSTEM_LATEST_VERSION, &token, "");
         let update = request(Method::POST, paths::SYSTEM_UPDATE, &token, "");
         assert_eq!(info.0, StatusCode::OK);
         assert_eq!(info.1["can_update"], false);
-        assert_eq!(send(&state, source).await.0, StatusCode::FORBIDDEN);
+        assert_eq!(send(&state, check).await.0, StatusCode::FORBIDDEN);
         assert_eq!(send(&state, update).await.0, StatusCode::FORBIDDEN);
-        assert_eq!(find_update_url(&state).await, Ok(String::new()));
-    }
-
-    #[test]
-    fn a_download_link_is_https_without_blanks_or_empty_to_clear_it() {
-        assert_eq!(normalize_update_url("  "), Ok(String::new()));
-        for url in [
-            "http://example.com/a.exe",
-            "https://",
-            "https://a b",
-            "a.exe",
-        ] {
-            assert!(normalize_update_url(url).is_err(), "{url}");
-        }
     }
 
     async fn update_from(reply: Vec<u8>, state: &AppState) -> ApiResult<SoftwareUpdate> {
         let exe = state.cfg.data_dir.join("bia-manager.exe");
         fs::write(&exe, windows_program("running")).unwrap();
-        update_program(state.clone(), exe, serve_file(reply)).await
+        update_program(state.clone(), exe, serve_release(NEWER_VERSION, reply)).await
     }
 
     async fn is_restart_requested(state: &AppState) -> bool {
@@ -542,19 +442,18 @@ mod tests {
     }
 
     #[tokio::test]
-    async fn the_version_already_running_asks_for_no_restart() {
+    async fn a_version_that_is_not_newer_asks_for_no_restart() {
         let (_dir, state) = open_test_state().await;
-        assert_eq!(
-            update_from(windows_program("running"), &state).await,
-            Ok(SoftwareUpdate::AlreadyLatest)
-        );
+        let source = serve_release(env!("CARGO_PKG_VERSION"), windows_program("next"));
+        let update = update_program(state.clone(), PathBuf::from("bia-manager.exe"), source).await;
+        assert_eq!(update, Ok(SoftwareUpdate::AlreadyLatest));
         assert!(!is_restart_requested(&state).await);
     }
 
     #[tokio::test]
     async fn a_failed_update_asks_for_no_restart_and_can_be_tried_again() {
         let (_dir, state) = open_test_state().await;
-        let failed = update_from(b"<html>quota exceeded</html>".to_vec(), &state).await;
+        let failed = update_from(b"<html>Not found</html>".to_vec(), &state).await;
         assert_eq!(failed.unwrap_err().code, codes::UPDATE_FAILED);
         assert!(!is_restart_requested(&state).await);
         assert_eq!(

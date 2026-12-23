@@ -470,8 +470,8 @@ Vào **Cài đặt > Hệ thống** (có trên máy tính của giám đốc):
 - Ô **Tự chạy khi bật máy** (xem mục 1).
 - **Bản sao lưu dữ liệu:** mỗi ngày chương trình tự sao lưu dữ liệu thành một tệp `bia-<ngày>.db` trong thư mục dữ liệu, giữ 14 bản mới nhất. Bảng liệt kê tên tệp, dung lượng và giờ sao lưu. Nếu chưa có bản nào, trang ghi "Chưa có bản sao lưu nào - chương trình sao lưu mỗi ngày".
 - **Xuất / nhập toàn bộ dữ liệu** (chỉ giám đốc): **Xuất dữ liệu** tải về một tệp `.db` chứa toàn bộ dữ liệu quán. **Nhập dữ liệu từ file** thay toàn bộ dữ liệu hiện tại bằng tệp đó; dữ liệu cũ được giữ một bản trong thư mục `backups`, và mọi người phải đăng nhập lại bằng tài khoản có trong tệp. Tệp có cả tài khoản và lương nên hãy cất ở nơi an toàn.
-- **Link tải bản mới** (chỉ giám đốc, trên máy tính Windows): dán link https tải thẳng tệp chương trình rồi bấm **Lưu link**. Chưa có link thì nút **Cập nhật phần mềm** bị mờ.
-- **Cập nhật phần mềm** (chỉ giám đốc, trên máy tính Windows): bấm nút rồi chọn **Xác nhận** để tải bản mới về thay bản đang dùng. Chương trình tự khởi động lại và trang tự tải lại, dữ liệu được giữ nguyên. Máy tính cần có Internet; đừng tắt máy khi đang tải. Nếu đang dùng bản mới nhất, trang báo "Đang dùng bản mới nhất rồi".
+- **Kiểm tra bản mới** (chỉ giám đốc, trên máy tính Windows): mỗi lần mở trang này, chương trình tự hỏi GitHub xem có bản mới không rồi ghi "Có bản mới: <số phiên bản>" hoặc "Đang dùng bản mới nhất rồi". Bấm nút để kiểm tra lại. Máy tính cần có Internet.
+- **Cập nhật phần mềm** (chỉ giám đốc, trên máy tính Windows): nút chỉ bấm được khi có bản mới. Bấm nút rồi chọn **Xác nhận** để tải bản mới về thay bản đang dùng. Chương trình tự khởi động lại và trang tự tải lại, dữ liệu được giữ nguyên. Đừng tắt máy khi đang tải.
 - Khung cảnh báo vàng và nút **Cho điện thoại kết nối** nếu Windows đang chặn điện thoại (mục 1).
 
 ![Trang Hệ thống sau khi tường lửa đã được mở](images/13-he-thong.png)

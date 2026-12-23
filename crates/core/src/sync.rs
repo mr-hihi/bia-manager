@@ -36,7 +36,7 @@ pub mod paths {
     pub const SYSTEM_AUTOSTART: &str = "/api/system/autostart";
     pub const SYSTEM_FIREWALL: &str = "/api/system/firewall";
     pub const SYSTEM_UPDATE: &str = "/api/system/update";
-    pub const SYSTEM_UPDATE_SOURCE: &str = "/api/system/update-source";
+    pub const SYSTEM_LATEST_VERSION: &str = "/api/system/latest-version";
     pub const DATA_EXPORT: &str = "/api/data/export";
     pub const DATA_IMPORT: &str = "/api/data/import";
     pub const ADMIN_STAFF: &str = "/api/admin/staff";

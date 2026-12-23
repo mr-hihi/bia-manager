@@ -32,7 +32,6 @@ pub mod meta_keys {
     pub const INVENTORY_OPENING: &str = "inventory_opening";
     pub const MAINTENANCE: &str = "maintenance";
     pub const PRINTERS: &str = "printers";
-    pub const UPDATE_URL: &str = "update_url";
 }
 
 pub fn load(conn: &Connection) -> ApiResult<Catalog> {
