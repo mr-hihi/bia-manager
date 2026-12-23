@@ -5,6 +5,7 @@ pub mod bill_detail;
 pub mod booking_arrival;
 pub mod booking_card;
 pub mod booking_settings;
+pub mod data_dir;
 pub mod data_transfer;
 pub mod discount_panel;
 pub mod doc_lines;

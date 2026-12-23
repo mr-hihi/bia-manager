@@ -17,6 +17,7 @@ use tower_http::trace::TraceLayer;
 
 use crate::auth::LoginLimiter;
 use crate::config::{Config, LanMode};
+use crate::data_dir::LiveDataDir;
 use crate::db::Db;
 use crate::error::{ApiError, ApiResult};
 use crate::events::{self, EventHub};
@@ -26,7 +27,7 @@ use crate::software_update::{self, Updater};
 use crate::tls::{self, ServerTls};
 use crate::{assets, backup, clock, inventory, launcher, logging, net, routes, seed, store, sync};
 
-const DB_FILE_NAME: &str = "bia.db";
+pub(crate) const DB_FILE_NAME: &str = "bia.db";
 pub(crate) const LOG_DIR_NAME: &str = "logs";
 const SHUTDOWN_GRACE: Duration = Duration::from_secs(5);
 const PORT_RELEASE_TIMEOUT: Duration = Duration::from_secs(10);
@@ -45,6 +46,7 @@ pub struct AppState {
     pub sales: Arc<Mutex<SalesState>>,
     pub events: EventHub,
     pub cfg: Arc<Config>,
+    pub data_dir: LiveDataDir,
     pub lan: LiveLan,
     pub login_limiter: LoginLimiter,
     pub updater: Updater,
@@ -253,6 +255,7 @@ pub async fn open_state(cfg: Config, lan_ips: &[Ipv4Addr]) -> anyhow::Result<App
         catalog: Arc::new(RwLock::new(catalog)),
         sales: Arc::new(Mutex::new(sales)),
         events: EventHub::default(),
+        data_dir: LiveDataDir::new(cfg.data_dir.clone()),
         cfg: Arc::new(cfg),
         lan: LiveLan::new(LanView::new(lan_ips.to_vec(), tls)),
         login_limiter: LoginLimiter::default(),
@@ -340,6 +343,7 @@ pub mod test_support {
         let dir = tempfile::tempdir().unwrap();
         let cfg = Config {
             data_dir: dir.path().to_path_buf(),
+            per_user_dir: Some(dir.path().join("BiaManager")),
             http_port: 8686,
             https_port: 8687,
             lan_mode,

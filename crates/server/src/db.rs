@@ -34,14 +34,8 @@ pub struct Db {
 
 impl Db {
     pub fn open(path: &Path) -> anyhow::Result<Db> {
-        let mut conn = Connection::open(path)
-            .with_context(|| format!("Cannot open the database {}", path.display()))?;
-        apply_pragmas(&conn)?;
-        forbid_schema_code(&conn)?;
-        add_sql_functions(&conn)?;
-        migrate(&mut conn)?;
         Ok(Db {
-            conn: Arc::new(Mutex::new(conn)),
+            conn: Arc::new(Mutex::new(open_live(path)?)),
         })
     }
 
@@ -58,6 +52,16 @@ impl Db {
         .await
         .map_err(ApiError::internal)?
     }
+}
+
+pub(crate) fn open_live(path: &Path) -> anyhow::Result<Connection> {
+    let mut conn = Connection::open(path)
+        .with_context(|| format!("Cannot open the database {}", path.display()))?;
+    apply_pragmas(&conn)?;
+    forbid_schema_code(&conn)?;
+    add_sql_functions(&conn)?;
+    migrate(&mut conn)?;
+    Ok(conn)
 }
 
 /// Brings a database file that is not the live one up to the schema of this program.

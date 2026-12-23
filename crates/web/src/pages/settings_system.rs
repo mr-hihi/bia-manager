@@ -12,6 +12,7 @@ use leptos::task::spawn_local;
 
 use crate::api::{ApiClient, ApiError, use_api};
 use crate::app_update::reload_page;
+use crate::components::data_dir::DataDirControl;
 use crate::components::data_transfer::DataTransfer;
 use crate::shell::{Banner, BannerKind};
 use crate::sync::use_sync;
@@ -171,6 +172,7 @@ fn SystemSettings() -> impl IntoView {
 #[component]
 fn SystemDetails(info: SystemInfo) -> impl IntoView {
     let sync = use_sync();
+    let data_dir = RwSignal::new(info.data_dir);
     let backup_rows = sync
         .catalog
         .with_untracked(|catalog| list_backup_rows(&info.backups, &catalog.clock()));
@@ -189,7 +191,7 @@ fn SystemDetails(info: SystemInfo) -> impl IntoView {
                 <dt>"Phiên bản"</dt>
                 <dd>{info.version}</dd>
                 <dt>"Thư mục dữ liệu"</dt>
-                <dd>{info.data_dir}</dd>
+                <dd>{move || data_dir.get()}</dd>
                 <dt>"Địa chỉ IP máy tính"</dt>
                 <dd>{describe_ips(&info.ips)}</dd>
             </dl>
@@ -199,6 +201,7 @@ fn SystemDetails(info: SystemInfo) -> impl IntoView {
         </article>
         <h2 class="section-title">"Bản sao lưu dữ liệu"</h2>
         {render_table(&BACKUP_HEADERS, backup_rows, NO_BACKUPS_TEXT)}
+        {info.can_move_data.then(|| view! { <DataDirControl data_dir /> })}
         {info.can_transfer_data.then(|| view! { <DataTransfer /> })}
     }
 }

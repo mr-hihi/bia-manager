@@ -43,7 +43,15 @@ pub fn ui_url(cfg: &Config) -> String {
 pub fn open_ui(cfg: &Config) -> io::Result<()> {
     let url = ui_url(cfg);
     tracing::info!("Opening the app window at {url}");
-    open_window(&url, &cfg.data_dir.join(EDGE_PROFILE_DIR_NAME))
+    open_window(&url, &window_profile(cfg))
+}
+
+// The profile keeps the sign-in and the printer choice of this PC, so it stays when the data moves.
+fn window_profile(cfg: &Config) -> PathBuf {
+    cfg.per_user_dir
+        .as_ref()
+        .unwrap_or(&cfg.data_dir)
+        .join(EDGE_PROFILE_DIR_NAME)
 }
 
 pub fn is_instance_running(http_port: u16) -> bool {
@@ -76,6 +84,29 @@ fn is_health_ok(reply: &str) -> bool {
             serde_json::from_str::<HealthReply>(body.trim()).is_ok_and(|health| health.ok)
         })
 }
+
+/// The Windows program has no console, so a failed start would otherwise go unseen.
+#[cfg(windows)]
+pub fn show_start_error(message: &str) {
+    use std::os::windows::process::CommandExt;
+    use std::process::Command;
+
+    const CREATE_NO_WINDOW: u32 = 0x0800_0000;
+    const MESSAGE_VAR: &str = "BIA_START_ERROR";
+    let script = format!(
+        "Add-Type -AssemblyName System.Windows.Forms; \
+         [void][System.Windows.Forms.MessageBox]::Show($env:{MESSAGE_VAR}, 'Quản lý Bi-a', 'OK', 'Error')"
+    );
+    // There is no log yet: its folder is the one that is missing.
+    let _ = Command::new("powershell.exe")
+        .args(["-NoProfile", "-Command", &script])
+        .env(MESSAGE_VAR, message)
+        .creation_flags(CREATE_NO_WINDOW)
+        .status();
+}
+
+#[cfg(not(windows))]
+pub fn show_start_error(_message: &str) {}
 
 #[cfg(windows)]
 fn open_window(url: &str, profile: &Path) -> io::Result<()> {
@@ -212,12 +243,35 @@ mod tests {
     fn the_window_opens_the_loopback_http_address() {
         let cfg = Config {
             data_dir: PathBuf::from("/data"),
+            per_user_dir: None,
             http_port: 9000,
             https_port: 9001,
             lan_mode: LanMode::Https,
             open_browser: true,
         };
         assert_eq!(ui_url(&cfg), "http://localhost:9000/");
+    }
+
+    #[test]
+    fn the_window_profile_stays_in_the_per_user_folder_when_the_data_is_elsewhere() {
+        let cfg = |per_user_dir: Option<&str>| Config {
+            data_dir: PathBuf::from("/disk-d/club"),
+            per_user_dir: per_user_dir.map(PathBuf::from),
+            http_port: 9000,
+            https_port: 9001,
+            lan_mode: LanMode::Https,
+            open_browser: true,
+        };
+        assert_eq!(
+            [
+                window_profile(&cfg(Some("/per-user/BiaManager"))),
+                window_profile(&cfg(None)),
+            ],
+            [
+                PathBuf::from("/per-user/BiaManager/edge-profile"),
+                PathBuf::from("/disk-d/club/edge-profile"),
+            ]
+        );
     }
 
     #[test]

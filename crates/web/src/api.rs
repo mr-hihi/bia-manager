@@ -172,6 +172,16 @@ impl ApiClient {
             .await
     }
 
+    pub async fn put_awaiting_copy<B: Serialize, T: DeserializeOwned>(
+        &self,
+        path: &str,
+        body: &B,
+    ) -> Result<T, ApiError> {
+        let json = serialize_body(body)?;
+        self.send_json(Request::put(path), Some(json), DATA_TRANSFER_TIMEOUT_MS)
+            .await
+    }
+
     pub async fn put_file<T: DeserializeOwned>(
         &self,
         path: &str,

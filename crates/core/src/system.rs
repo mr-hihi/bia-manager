@@ -27,6 +27,7 @@ impl FirewallState {
 pub struct SystemInfo {
     pub version: String,
     pub data_dir: String,
+    pub can_move_data: bool,
     pub ips: Vec<String>,
     pub autostart: Option<bool>,
     pub firewall: Option<FirewallState>,
@@ -40,6 +41,11 @@ pub struct SystemInfo {
 pub struct LatestVersion {
     pub version: String,
     pub is_newer: bool,
+}
+
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+pub struct DataDir {
+    pub path: String,
 }
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
@@ -62,6 +68,7 @@ mod tests {
         serde_json::to_value(SystemInfo {
             version: String::from("0.1.0"),
             data_dir: String::from("/data"),
+            can_move_data: false,
             ips: vec![String::from("192.168.1.15")],
             autostart: None,
             firewall: None,
@@ -84,6 +91,7 @@ mod tests {
             serde_json::json!({
                 "version": "0.1.0",
                 "data_dir": "/data",
+                "can_move_data": false,
                 "ips": ["192.168.1.15"],
                 "autostart": null,
                 "firewall": null,

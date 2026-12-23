@@ -7,6 +7,7 @@ pub mod backup;
 pub mod catalog_change;
 pub mod clock;
 pub mod config;
+pub mod data_dir;
 pub mod data_transfer;
 pub mod db;
 pub mod error;

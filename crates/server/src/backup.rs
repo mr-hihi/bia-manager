@@ -166,7 +166,7 @@ pub async fn run_daily_maintenance(state: AppState) {
 
 pub async fn run_maintenance(state: &AppState) {
     let today = state.catalog.read().await.clock().local_date(clock::now());
-    let backup_dir = state.cfg.data_dir.join(BACKUP_DIR_NAME);
+    let backup_dir = state.data_dir.current().join(BACKUP_DIR_NAME);
     match backup_if_due(&state.db, &backup_dir, today).await {
         Ok(Some(path)) => tracing::info!("Backed up the database to {}", path.display()),
         Ok(None) => {}

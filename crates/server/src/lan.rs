@@ -75,7 +75,7 @@ pub async fn apply_lan_ips(
     ips: Vec<Ipv4Addr>,
 ) -> anyhow::Result<bool> {
     let current = state.lan.current();
-    let tls_dir = state.cfg.data_dir.join(tls::TLS_DIR_NAME);
+    let tls_dir = state.data_dir.current().join(tls::TLS_DIR_NAME);
     let Some(next) = next_view(&current, &tls_dir, ips)? else {
         return Ok(false);
     };

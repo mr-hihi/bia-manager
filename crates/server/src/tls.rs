@@ -323,18 +323,18 @@ pub fn owner_only_acl_args(dir: &Path, account: &str) -> Vec<OsString> {
 }
 
 #[cfg(unix)]
-fn restrict_dir_to_owner(dir: &Path) {
+pub(crate) fn restrict_dir_to_owner(dir: &Path) {
     use std::os::unix::fs::PermissionsExt;
     if let Err(error) = fs::set_permissions(dir, fs::Permissions::from_mode(0o700)) {
         tracing::warn!(
-            "Cannot restrict the certificate folder {} to its owner: {error}",
+            "Cannot restrict the folder {} to its owner: {error}",
             dir.display()
         );
     }
 }
 
 #[cfg(windows)]
-fn restrict_dir_to_owner(dir: &Path) {
+pub(crate) fn restrict_dir_to_owner(dir: &Path) {
     let Some(account) = windows_account() else {
         tracing::warn!(
             "Cannot tell the Windows account, so {} keeps its inherited access",
@@ -383,11 +383,11 @@ fn read_if_present(path: &Path) -> anyhow::Result<Option<Vec<u8>>> {
     }
 }
 
-fn write_private_file(path: &Path, contents: &[u8]) -> anyhow::Result<()> {
+pub(crate) fn write_private_file(path: &Path, contents: &[u8]) -> anyhow::Result<()> {
     let file_name = path
         .file_name()
         .and_then(|name| name.to_str())
-        .context("A certificate file has no name")?;
+        .context("The file to write has no name")?;
     let temp_path = path.with_file_name(format!("{file_name}.tmp"));
     let mut file = private_file_options()
         .open(&temp_path)

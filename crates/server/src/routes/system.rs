@@ -32,7 +32,7 @@ async fn get_system_info(
     State(state): State<AppState>,
 ) -> ApiResult<Json<SystemInfo>> {
     staff.require(perm::CAIDAT_THONGTIN)?;
-    let backup_dir = state.cfg.data_dir.join(backup::BACKUP_DIR_NAME);
+    let backup_dir = state.data_dir.current().join(backup::BACKUP_DIR_NAME);
     let (backups, autostart, firewall, is_update_rolled_back) = run_blocking(move || {
         Ok((
             backup::list_backups(&backup_dir)?,
@@ -45,7 +45,8 @@ async fn get_system_info(
     let is_director = is_director(&state, &staff).await?;
     Ok(Json(SystemInfo {
         version: String::from(env!("CARGO_PKG_VERSION")),
-        data_dir: state.cfg.data_dir.display().to_string(),
+        data_dir: state.data_dir.current().display().to_string(),
+        can_move_data: is_director && state.cfg.per_user_dir.is_some(),
         ips: state
             .lan
             .current()

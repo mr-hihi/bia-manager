@@ -476,6 +476,21 @@ Vào **Cài đặt > Hệ thống** (có trên máy tính của giám đốc):
 
 ![Trang Hệ thống sau khi tường lửa đã được mở](images/13-he-thong.png)
 
+### Đổi nơi lưu dữ liệu
+
+Chỉ giám đốc làm được. Dùng khi muốn chuyển dữ liệu quán sang ổ đĩa khác, ví dụ từ ổ C sang ổ D.
+
+1. Vào **Cài đặt > Hệ thống**, tìm khung **Nơi lưu dữ liệu**.
+2. Nhập đường dẫn đầy đủ vào ô **Thư mục mới**, ví dụ `D:\BiaManager`. Thư mục chưa có thì chương trình tự tạo.
+3. Bấm **Chuyển dữ liệu**, đọc câu hỏi rồi chọn **Xác nhận**. Đừng tắt máy tính hoặc rút ổ đĩa khi đang chuyển.
+4. Khi xong, dòng **Thư mục dữ liệu** ở đầu trang đổi sang thư mục mới. Không cần đăng nhập lại, điện thoại vẫn dùng bình thường.
+
+Lưu ý:
+
+- Chỉ chọn ổ đĩa gắn vào máy tính ở quầy. Không dùng ổ mạng hay thư mục Google Drive, OneDrive vì dễ làm hỏng dữ liệu.
+- Bản dữ liệu cũ vẫn nằm trong thư mục cũ, mục `backups`, tên bắt đầu bằng `truoc-khi-chuyen-`.
+- Nếu ổ đĩa chứa dữ liệu bị rút ra, chương trình không mở và báo "Không tìm thấy dữ liệu của quán". Cắm lại ổ đĩa rồi mở lại chương trình.
+
 ## Câu hỏi thường gặp
 
 **Điện thoại không vào được app?**

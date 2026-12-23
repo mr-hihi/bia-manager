@@ -10,6 +10,7 @@ pub mod catalog_admin;
 pub mod club;
 pub mod connect;
 pub mod customers;
+pub mod data_dir;
 pub mod data_transfer;
 mod input;
 pub mod inventory;
@@ -43,6 +44,7 @@ pub fn api_routes() -> Router<AppState> {
         .merge(club::routes())
         .merge(connect::routes())
         .merge(customers::routes())
+        .merge(data_dir::routes())
         .merge(data_transfer::routes())
         .merge(inventory::routes())
         .merge(maintenance::routes())

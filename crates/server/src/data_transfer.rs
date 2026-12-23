@@ -47,7 +47,7 @@ pub fn find_data_id(conn: &Connection) -> ApiResult<String> {
 }
 
 pub async fn export(state: &AppState) -> ApiResult<Vec<u8>> {
-    let path = state.cfg.data_dir.join(EXPORT_FILE);
+    let path = state.data_dir.current().join(EXPORT_FILE);
     state
         .db
         .call(move |conn| {
@@ -62,7 +62,7 @@ pub async fn export(state: &AppState) -> ApiResult<Vec<u8>> {
 
 /// Replaces every record with those of the file, after keeping a copy of the current database.
 pub async fn import(state: &AppState, file: Vec<u8>, importer: Importer) -> ApiResult<()> {
-    let data_dir = state.cfg.data_dir.clone();
+    let data_dir = state.data_dir.current();
     let mut sales = state.sales.lock().await;
     let loaded = state
         .db

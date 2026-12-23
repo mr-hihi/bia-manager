@@ -64,6 +64,16 @@ The program ships with a made-up sample club. A real club's name, phone, address
 - On the settings pages (**Thông tin quán**, **Bàn**, **Khung giá giờ**, **Thực đơn**…), at any time.
 - All at once before the first start: copy `crates/server/seed/shop-config.json`, edit it and save it as `shop-config.json` in the data folder. It is read only while the database is still empty; a file that cannot be read stops the start instead of loading the sample.
 
+## Moving the data folder
+
+The data lives in `%LOCALAPPDATA%\BiaManager` on Windows (`~/Library/Application Support/BiaManager` on macOS) until the director types another folder under **Nơi lưu dữ liệu** on the page **Hệ thống**. The server copies the database, the backups, the certificates under `tls/` and `shop-config.json` to the new folder and goes on there at once, without a restart or a new sign-in; phones keep their certificate. If anything fails, the program stays on the old folder.
+
+- The old folder keeps its data: the database becomes `backups/truoc-khi-chuyen-<time>.db`, which **Nhập dữ liệu từ file** accepts. The program never deletes it. The log of the current run also stays in the old folder until the next start.
+- The new folder must be a full path on a disk of this PC. A network path or a drive letter of a network share, a whole disk, a folder inside the current one and a folder that already holds a `bia.db` are refused. Folders synced by Google Drive or OneDrive are not detected; do not use them, because they can damage a live SQLite database.
+- A folder that is new or empty is restricted to the Windows account that runs the program, because the data holds salaries and password hashes. A folder that already holds other files keeps its access, so other accounts of the PC may be able to read `bia.db` there; a disk without access control, such as exFAT, cannot be restricted either.
+- The choice is kept in `BiaManager-data-dir.txt` beside the default folder. When the chosen folder has no database at the start, for example because its disk is unplugged, the program shows a message and stops instead of opening an empty club. If that disk is lost, delete the file, start again and import a backup.
+- `--data-dir` wins over the choice and hides the form, so a program started by `scripts/dev.sh --data-dir` never touches the real one.
+
 ## Exporting and importing all the data
 
 The page **Hệ thống** has **Xuất dữ liệu** and **Nhập dữ liệu từ file**, for the director only. The export is one `.db` file with everything in the database: bills, menu and photos, stock, customers, staff accounts (passwords hashed), payroll and settings. It does not hold the certificates under `tls/`, so phones install the certificate again when the club moves to another PC.

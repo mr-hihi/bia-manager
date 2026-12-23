@@ -1,7 +1,10 @@
+use std::io;
 use std::path::PathBuf;
 
 use bia_core::sync::paths;
 use clap::{Parser, ValueEnum};
+
+use crate::data_dir;
 
 const DATA_DIR_NAME: &str = "BiaManager";
 const DEFAULT_HTTP_PORT: u16 = 8686;
@@ -15,7 +18,10 @@ pub enum LanMode {
 
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct Config {
+    /// The folder at start, which holds the logs of this run; `AppState::data_dir` follows a move.
     pub data_dir: PathBuf,
+    /// `None` when `--data-dir` names the folder, so the settings page cannot choose another one.
+    pub per_user_dir: Option<PathBuf>,
     pub http_port: u16,
     pub https_port: u16,
     pub lan_mode: LanMode,
@@ -37,21 +43,30 @@ struct Args {
     no_browser: bool,
 }
 
-impl From<Args> for Config {
-    fn from(args: Args) -> Config {
-        Config {
-            data_dir: args.data_dir.unwrap_or_else(default_data_dir),
+impl Config {
+    pub fn from_args() -> io::Result<Config> {
+        Config::from_parsed(Args::parse(), default_data_dir())
+    }
+
+    fn from_parsed(args: Args, per_user_dir: PathBuf) -> io::Result<Config> {
+        let (data_dir, per_user_dir) = match args.data_dir {
+            Some(named) => (named, None),
+            None => {
+                let chosen = data_dir::find_choice(&per_user_dir)?;
+                (
+                    chosen.unwrap_or_else(|| per_user_dir.clone()),
+                    Some(per_user_dir),
+                )
+            }
+        };
+        Ok(Config {
+            data_dir,
+            per_user_dir,
             http_port: args.http_port,
             https_port: args.https_port,
             lan_mode: args.lan_mode,
             open_browser: !args.no_browser,
-        }
-    }
-}
-
-impl Config {
-    pub fn from_args() -> Config {
-        Config::from(Args::parse())
+        })
     }
 
     pub fn app_url(&self, hostname: &str) -> String {
@@ -94,10 +109,12 @@ fn local_data_root() -> Option<PathBuf> {
 mod tests {
     use super::*;
 
+    fn parse(args: &[&str]) -> Args {
+        Args::parse_from(std::iter::once("bia-manager").chain(args.iter().copied()))
+    }
+
     fn config_from_args(args: &[&str]) -> Config {
-        Config::from(Args::parse_from(
-            std::iter::once("bia-manager").chain(args.iter().copied()),
-        ))
+        Config::from_parsed(parse(args), PathBuf::from("/per-user/BiaManager")).unwrap()
     }
 
     fn rejects_args(args: &[&str]) -> bool {
@@ -109,7 +126,8 @@ mod tests {
         assert_eq!(
             config_from_args(&[]),
             Config {
-                data_dir: default_data_dir(),
+                data_dir: PathBuf::from("/per-user/BiaManager"),
+                per_user_dir: Some(PathBuf::from("/per-user/BiaManager")),
                 http_port: 8686,
                 https_port: 8687,
                 lan_mode: LanMode::Https,
@@ -134,11 +152,29 @@ mod tests {
             ]),
             Config {
                 data_dir: PathBuf::from("/srv/club"),
+                per_user_dir: None,
                 http_port: 9000,
                 https_port: 9001,
                 lan_mode: LanMode::Http,
                 open_browser: false,
             }
+        );
+    }
+
+    #[test]
+    fn the_folder_chosen_in_the_settings_is_used_unless_an_argument_names_one() {
+        let root = tempfile::tempdir().unwrap();
+        let per_user_dir = root.path().join("BiaManager");
+        data_dir::save_choice(&per_user_dir, "/disk-d/club".as_ref()).unwrap();
+        let data_dir_for = |args: &[&str]| {
+            Config::from_parsed(parse(args), per_user_dir.clone())
+                .unwrap()
+                .data_dir
+        };
+        assert_eq!(data_dir_for(&[]), PathBuf::from("/disk-d/club"));
+        assert_eq!(
+            data_dir_for(&["--data-dir", "/srv/club"]),
+            PathBuf::from("/srv/club")
         );
     }
 
