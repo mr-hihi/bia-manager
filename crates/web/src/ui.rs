@@ -12,6 +12,8 @@ const ESCAPE_KEY: &str = "Escape";
 const TOAST_DURATION_MS: u64 = 4_000;
 pub const ALL_CHIP_KEY: &str = "";
 const ALL_CHIP_LABEL: &str = "Tất cả";
+// Browsers offer to save and refill a password field marked `off` or `current-password`.
+pub const NEVER_SAVED: &str = "one-time-code";
 
 #[derive(Debug, Default)]
 struct DialogStack {
@@ -337,6 +339,28 @@ pub fn ChangeInput(
     }
 }
 
+fn pick_password_type(is_shown: bool) -> &'static str {
+    if is_shown { "text" } else { "password" }
+}
+
+#[component]
+pub fn PasswordInput(
+    value: RwSignal<String>,
+    name: &'static str,
+    #[prop(into, default = Signal::stored(false))] is_shown: Signal<bool>,
+) -> impl IntoView {
+    view! {
+        <input
+            type=move || pick_password_type(is_shown.get())
+            name=name
+            autocomplete=NEVER_SAVED
+            autocapitalize="none"
+            spellcheck="false"
+            bind:value=value
+        />
+    }
+}
+
 #[component]
 pub fn ChoiceSelect(
     selected: RwSignal<String>,
@@ -602,6 +626,11 @@ mod tests {
             [ALL_CHIP_KEY, "g-1", "g-2"].map(|selected_key| is_chip_covering(selected_key, "g-1")),
             [true, true, false]
         );
+    }
+
+    #[test]
+    fn a_password_field_shows_its_text_only_when_asked() {
+        assert_eq!([false, true].map(pick_password_type), ["password", "text"]);
     }
 
     fn collect_sources(dir: &std::path::Path, sources: &mut Vec<(String, String)>) {
