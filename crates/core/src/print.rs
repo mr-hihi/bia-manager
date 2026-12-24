@@ -1,6 +1,7 @@
 use serde::{Deserialize, Serialize};
 
 use crate::ids::{Id, UtcMs};
+use crate::money::{MONEY_UNIT, Vnd, format_vnd};
 use crate::sync::{fill_path_id, paths};
 
 pub const RECEIPT_ROOT_ID: &str = "receipt";
@@ -93,11 +94,89 @@ pub struct PrintFailure {
 
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
 pub struct BankAccount {
+    pub id: Id,
     pub bank_bin: String,
     pub bank_name: String,
     pub account_no: String,
     pub account_name: String,
+    pub max_amount: Option<Vnd>,
+}
+
+impl BankAccount {
+    fn upper_limit(&self) -> Vnd {
+        self.max_amount.unwrap_or(Vnd::MAX)
+    }
+}
+
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+pub struct BankAccountForm {
+    pub bank_bin: String,
+    pub bank_name: String,
+    pub account_no: String,
+    pub account_name: String,
+    pub max_amount: Option<Vnd>,
+}
+
+impl BankAccountForm {
+    pub fn into_account(self, id: Id) -> BankAccount {
+        BankAccount {
+            id,
+            bank_bin: self.bank_bin,
+            bank_name: self.bank_name,
+            account_no: self.account_no,
+            account_name: self.account_name,
+            max_amount: self.max_amount,
+        }
+    }
+}
+
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+pub struct BankSettings {
+    pub accounts: Vec<BankAccount>,
     pub qr_on_receipt: bool,
+}
+
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
+pub struct ReceiptQr {
+    pub qr_on_receipt: bool,
+}
+
+/// A bill above every limit still goes to the account with the highest one, so a transfer bill
+/// always has an account to pay into.
+pub fn pick_bank_account(accounts: &[BankAccount], total: Vnd) -> Option<&BankAccount> {
+    accounts
+        .iter()
+        .filter(|account| total <= account.upper_limit())
+        .min_by_key(|account| account.upper_limit())
+        .or_else(|| accounts.iter().max_by_key(|account| account.upper_limit()))
+}
+
+/// Words the bills each account takes under [`pick_bank_account`]. The accounts come in the order
+/// of their limits, the one without a limit last.
+pub fn describe_bank_ranges(accounts: &[BankAccount]) -> Vec<String> {
+    let lower_limits = [None]
+        .into_iter()
+        .chain(accounts.iter().map(|account| account.max_amount));
+    let last_index = accounts.len().saturating_sub(1);
+    accounts
+        .iter()
+        .zip(lower_limits)
+        .enumerate()
+        .map(|(index, (account, above))| {
+            let up_to = account.max_amount.filter(|_| index < last_index);
+            describe_bank_range(above, up_to)
+        })
+        .collect()
+}
+
+fn describe_bank_range(above: Option<Vnd>, up_to: Option<Vnd>) -> String {
+    let word = |amount: Vnd| format!("{}{MONEY_UNIT}", format_vnd(amount));
+    match (above, up_to) {
+        (None, None) => String::from("Mọi hóa đơn"),
+        (None, Some(up_to)) => format!("Hóa đơn đến {}", word(up_to)),
+        (Some(above), Some(up_to)) => format!("Trên {} đến {}", word(above), word(up_to)),
+        (Some(above), None) => format!("Trên {}", word(above)),
+    }
 }
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
@@ -236,6 +315,91 @@ mod tests {
             Some("MB")
         );
         assert_eq!(find_bank_by_bin("123456"), None);
+    }
+
+    fn accounts_up_to(limits: &[Option<Vnd>]) -> Vec<BankAccount> {
+        limits
+            .iter()
+            .map(|&max_amount| {
+                BankAccountForm {
+                    bank_bin: String::from("970436"),
+                    bank_name: String::from("Vietcombank"),
+                    account_no: String::from("0011001234567"),
+                    account_name: String::from("NGUYEN VAN A"),
+                    max_amount,
+                }
+                .into_account(Id::new_v7())
+            })
+            .collect()
+    }
+
+    fn picked_limits(limits: &[Option<Vnd>]) -> [Option<Option<Vnd>>; 4] {
+        let accounts = accounts_up_to(limits);
+        [200_000, 200_001, 1_000_000, 1_000_001]
+            .map(|total| pick_bank_account(&accounts, total).map(|account| account.max_amount))
+    }
+
+    #[test]
+    fn a_bill_goes_to_the_account_with_the_smallest_limit_that_covers_it() {
+        assert_eq!(
+            picked_limits(&[Some(200_000), Some(1_000_000), None]),
+            [
+                Some(Some(200_000)),
+                Some(Some(1_000_000)),
+                Some(Some(1_000_000)),
+                Some(None),
+            ]
+        );
+    }
+
+    #[test]
+    fn a_bill_above_every_limit_goes_to_the_account_with_the_highest_one() {
+        assert_eq!(
+            picked_limits(&[Some(200_000), Some(1_000_000)]),
+            [
+                Some(Some(200_000)),
+                Some(Some(1_000_000)),
+                Some(Some(1_000_000)),
+                Some(Some(1_000_000)),
+            ]
+        );
+    }
+
+    #[test]
+    fn the_order_the_accounts_were_added_in_does_not_matter() {
+        assert_eq!(
+            picked_limits(&[None, Some(1_000_000), Some(200_000)]),
+            picked_limits(&[Some(200_000), Some(1_000_000), None])
+        );
+        assert_eq!(
+            picked_limits(&[Some(1_000_000), Some(200_000)]),
+            picked_limits(&[Some(200_000), Some(1_000_000)])
+        );
+    }
+
+    #[test]
+    fn a_club_without_an_account_has_none_to_pick() {
+        assert_eq!(picked_limits(&[]), [None; 4]);
+    }
+
+    #[test]
+    fn each_account_says_which_bills_it_takes() {
+        let ranges = |limits: &[Option<Vnd>]| describe_bank_ranges(&accounts_up_to(limits));
+        assert_eq!(ranges(&[]), Vec::<String>::new());
+        assert_eq!(ranges(&[None]), ["Mọi hóa đơn"]);
+        assert_eq!(ranges(&[Some(200_000)]), ["Mọi hóa đơn"]);
+        assert_eq!(
+            ranges(&[Some(200_000), Some(1_000_000), None]),
+            [
+                "Hóa đơn đến 200.000đ",
+                "Trên 200.000đ đến 1.000.000đ",
+                "Trên 1.000.000đ",
+            ]
+        );
+        assert_eq!(
+            ranges(&[Some(200_000), Some(1_000_000)]),
+            ["Hóa đơn đến 200.000đ", "Trên 200.000đ"]
+        );
     }
 
     #[test]

@@ -40,6 +40,7 @@ pub mod tables {
     pub const SUPPLIERS: &str = "suppliers";
     pub const STOCK_DOCS: &str = "stock_docs";
     pub const STOCKTAKES: &str = "stocktakes";
+    pub const TRANSFER_ACCOUNTS: &str = "transfer_accounts";
 }
 
 #[derive(Debug, Clone, PartialEq, Eq)]

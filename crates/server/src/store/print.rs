@@ -1,50 +1,97 @@
 use bia_core::ids::{Id, UtcMs};
-use bia_core::print::{BankAccount, PrintJob, PrintJobKind, PrintJobStatus, PrintRequest};
+use bia_core::print::{
+    BankAccount, BankSettings, PrintJob, PrintJobKind, PrintJobStatus, PrintRequest,
+};
 use rusqlite::types::Type;
 use rusqlite::{Connection, OptionalExtension, Row, Transaction, params};
 
-use super::{get_id, parse_enum_column, to_enum_column};
+use super::catalog::{self, meta_keys};
+use super::{get_id, parse_enum_column, to_enum_column, to_json_column};
 use crate::clock;
-use crate::error::ApiResult;
+use crate::error::{ApiError, ApiResult};
 
+const BANK_ACCOUNT_COLUMNS: &str = "id, bank_bin, bank_name, account_no, account_name, max_amount";
 const JOB_COLUMNS: &str = "id, kind, bill_id, session_id, status, created_at, attempts, error";
 const BILL_ID_COLUMN: usize = 2;
 
-pub fn find_bank_account(conn: &Connection) -> ApiResult<Option<BankAccount>> {
+pub fn find_bank_accounts(conn: &Connection) -> ApiResult<Vec<BankAccount>> {
+    let accounts = conn
+        .prepare(&format!(
+            "SELECT {BANK_ACCOUNT_COLUMNS} FROM transfer_accounts \
+             ORDER BY max_amount IS NULL, max_amount"
+        ))?
+        .query_map([], row_to_bank_account)?
+        .collect::<rusqlite::Result<Vec<BankAccount>>>()?;
+    Ok(accounts)
+}
+
+pub fn find_bank_account(conn: &Connection, id: &Id) -> ApiResult<Option<BankAccount>> {
     Ok(conn
         .query_row(
-            "SELECT bank_bin, bank_name, account_no, account_name, qr_on_receipt \
-             FROM bank_accounts WHERE id = 1",
-            [],
-            |row| {
-                Ok(BankAccount {
-                    bank_bin: row.get(0)?,
-                    bank_name: row.get(1)?,
-                    account_no: row.get(2)?,
-                    account_name: row.get(3)?,
-                    qr_on_receipt: row.get(4)?,
-                })
-            },
+            &format!("SELECT {BANK_ACCOUNT_COLUMNS} FROM transfer_accounts WHERE id = ?1"),
+            [id.as_str()],
+            row_to_bank_account,
         )
         .optional()?)
 }
 
 pub fn save_bank_account(conn: &Connection, account: &BankAccount) -> ApiResult<()> {
     conn.execute(
-        "INSERT INTO bank_accounts (id, bank_bin, bank_name, account_no, account_name, \
-         qr_on_receipt) VALUES (1, ?1, ?2, ?3, ?4, ?5) \
-         ON CONFLICT (id) DO UPDATE SET bank_bin = excluded.bank_bin, \
-         bank_name = excluded.bank_name, account_no = excluded.account_no, \
-         account_name = excluded.account_name, qr_on_receipt = excluded.qr_on_receipt",
+        &format!(
+            "INSERT INTO transfer_accounts ({BANK_ACCOUNT_COLUMNS}) \
+             VALUES (?1, ?2, ?3, ?4, ?5, ?6) \
+             ON CONFLICT (id) DO UPDATE SET bank_bin = excluded.bank_bin, \
+             bank_name = excluded.bank_name, account_no = excluded.account_no, \
+             account_name = excluded.account_name, max_amount = excluded.max_amount"
+        ),
         params![
+            account.id.as_str(),
             account.bank_bin,
             account.bank_name,
             account.account_no,
             account.account_name,
-            account.qr_on_receipt,
+            account.max_amount,
         ],
     )?;
     Ok(())
+}
+
+pub fn delete_bank_account(conn: &Connection, id: &Id) -> ApiResult<()> {
+    conn.execute("DELETE FROM transfer_accounts WHERE id = ?1", [id.as_str()])?;
+    Ok(())
+}
+
+pub fn find_bank_settings(conn: &Connection) -> ApiResult<BankSettings> {
+    Ok(BankSettings {
+        accounts: find_bank_accounts(conn)?,
+        qr_on_receipt: find_receipt_qr(conn)?,
+    })
+}
+
+pub fn find_receipt_qr(conn: &Connection) -> ApiResult<bool> {
+    let Some(json) = catalog::find_meta(conn, meta_keys::QR_ON_RECEIPT)? else {
+        return Ok(false);
+    };
+    serde_json::from_str(&json).map_err(ApiError::internal)
+}
+
+pub fn save_receipt_qr(conn: &Connection, qr_on_receipt: bool) -> ApiResult<()> {
+    catalog::save_meta(
+        conn,
+        meta_keys::QR_ON_RECEIPT,
+        &to_json_column(&qr_on_receipt)?,
+    )
+}
+
+fn row_to_bank_account(row: &Row) -> rusqlite::Result<BankAccount> {
+    Ok(BankAccount {
+        id: get_id(row, 0)?,
+        bank_bin: row.get(1)?,
+        bank_name: row.get(2)?,
+        account_no: row.get(3)?,
+        account_name: row.get(4)?,
+        max_amount: row.get(5)?,
+    })
 }
 
 pub fn enqueue(tx: &Transaction, job: &PrintJob) -> ApiResult<bool> {
@@ -159,6 +206,8 @@ fn missing_target_error() -> rusqlite::Error {
 
 #[cfg(test)]
 mod tests {
+    use bia_core::money::Vnd;
+
     use super::*;
     use crate::store::test_db::migrated_connection;
 
@@ -303,33 +352,63 @@ mod tests {
         );
     }
 
-    fn bank_account(account_no: &str, qr_on_receipt: bool) -> BankAccount {
+    fn bank_account(id: &str, account_no: &str, max_amount: Option<Vnd>) -> BankAccount {
         BankAccount {
+            id: Id::from(id),
             bank_bin: String::from("970436"),
             bank_name: String::from("Vietcombank"),
             account_no: account_no.to_owned(),
             account_name: String::from("NGUYEN VAN A"),
-            qr_on_receipt,
+            max_amount,
         }
     }
 
-    fn bank_accounts_before_and_after_two_saves() -> (Option<BankAccount>, Option<BankAccount>, i64)
-    {
+    fn connection_with_accounts(accounts: &[BankAccount]) -> Connection {
         let conn = migrated_connection();
-        let before = find_bank_account(&conn).unwrap();
-        save_bank_account(&conn, &bank_account("0011001234567", false)).unwrap();
-        save_bank_account(&conn, &bank_account("9988776655", true)).unwrap();
-        let rows = conn
-            .query_row("SELECT COUNT(*) FROM bank_accounts", [], |row| row.get(0))
-            .unwrap();
-        (before, find_bank_account(&conn).unwrap(), rows)
+        for account in accounts {
+            save_bank_account(&conn, account).unwrap();
+        }
+        conn
     }
 
     #[test]
-    fn the_club_has_one_bank_account_that_a_save_replaces() {
+    fn the_accounts_come_in_the_order_of_their_limits_with_the_open_one_last() {
+        let accounts = [
+            bank_account("bank-open", "1", None),
+            bank_account("bank-high", "2", Some(1_000_000)),
+            bank_account("bank-low", "3", Some(200_000)),
+        ];
+        let conn = connection_with_accounts(&accounts);
+        let [open, high, low] = accounts;
+        assert_eq!(find_bank_accounts(&conn), Ok(vec![low, high, open]));
+    }
+
+    #[test]
+    fn a_second_save_replaces_the_account_and_a_delete_removes_only_that_one() {
+        let kept = bank_account("bank-b", "0011001234567", None);
+        let replaced = bank_account("bank-a", "9988776655", Some(500_000));
+        let conn = connection_with_accounts(&[
+            bank_account("bank-a", "0011001234567", Some(200_000)),
+            kept.clone(),
+            replaced.clone(),
+        ]);
         assert_eq!(
-            bank_accounts_before_and_after_two_saves(),
-            (None, Some(bank_account("9988776655", true)), 1)
+            find_bank_account(&conn, &replaced.id),
+            Ok(Some(replaced.clone()))
         );
+        delete_bank_account(&conn, &replaced.id).unwrap();
+        assert_eq!(find_bank_account(&conn, &replaced.id), Ok(None));
+        assert_eq!(find_bank_accounts(&conn), Ok(vec![kept]));
+    }
+
+    #[test]
+    fn the_qr_on_every_receipt_is_off_until_the_club_turns_it_on() {
+        let conn = migrated_connection();
+        let mut read = vec![find_receipt_qr(&conn).unwrap()];
+        for qr_on_receipt in [true, false] {
+            save_receipt_qr(&conn, qr_on_receipt).unwrap();
+            read.push(find_bank_settings(&conn).unwrap().qr_on_receipt);
+        }
+        assert_eq!(read, [false, true, false]);
     }
 }

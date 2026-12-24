@@ -22,6 +22,7 @@ pub mod codes {
     pub const ACCOUNT_TAKEN: &str = "account_taken";
     pub const LAST_DIRECTOR: &str = "last_director";
     pub const CARD_CODE_TAKEN: &str = "card_code_taken";
+    pub const BANK_LIMIT_TAKEN: &str = "bank_limit_taken";
     pub const IN_USE: &str = "in_use";
     pub const BILL_CANCELLED: &str = "bill_cancelled";
     pub const BILL_CHANGE_REFUSED: &str = "bill_change_refused";

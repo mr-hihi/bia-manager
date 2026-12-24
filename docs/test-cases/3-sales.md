@@ -420,3 +420,68 @@ A sale is an operation sent to `POST /api/sync/push`; its answer gives each oper
 - **Expected:**
   - Bàn 2 is at "Giá chung"; Bàn 1 opened again is at "Giá chung"
 - **Run:** manual — layout of the page
+
+## Bank accounts
+
+The club may have any number of accounts. Each has a limit: it takes the bills up to that total, and the account without a limit takes every larger one. Two accounts never share a limit. In these cases the accounts have the same made-up number and holder and differ by their bank.
+
+### TC-SAL-43: Add, change and delete an account
+- **App:** Counter PC, page "Tài khoản ngân hàng"
+- **Precondition:** The club has no account; An lacks the permission `CAIDAT.THONGTIN`
+- **Steps:**
+  1. As the director, add Vietcombank without a limit, then Techcombank up to 200.000đ
+  2. Add MB up to 200.000đ, then change Techcombank to no limit, then add MB up to 0đ
+  3. Change Techcombank to 500.000đ, save it once more without a change, then delete Vietcombank
+  4. As An, read the accounts, tick "In QR trên mọi hóa đơn", add, change and delete an account
+- **Expected:**
+  - API: after step 1 `GET /api/settings/bank` lists Techcombank, then Vietcombank
+  - Step 2: the first two answer 409 "Đã có tài khoản cho mức tiền này", the third 400 "Mức tiền phải lớn hơn 0"; the list stays
+  - Step 3: only Techcombank up to 500.000đ is left
+  - "Nhật ký" holds 4 rows with the bank and the number: 2 for the accounts added, 1 for the new limit "đến 200.000 đ → đến 500.000 đ", 1 for the account deleted
+  - Step 4: every answer is 403 and nothing changes
+
+### TC-SAL-46: The page of the accounts
+- **App:** Counter PC, then a phone, page "Tài khoản ngân hàng"
+- **Precondition:** The club has no account
+- **Steps:**
+  1. Open the page, then add with "Thêm tài khoản" an account up to 200.000đ, one up to 1.000.000đ and one with "Dùng cho hóa đơn đến (đ)" left empty
+  2. Press "Sửa" on a card, then "Xóa" on another and answer the question
+  3. Tick "In QR trên mọi hóa đơn (cả tiền mặt và phiếu tạm tính)", then open the page again
+- **Expected:**
+  - Without an account the page says "Chưa có tài khoản, hóa đơn sẽ không có mã QR"
+  - Each card shows the bank, the number and the holder, and the bills it takes: "Hóa đơn đến 200.000đ", "Trên 200.000đ đến 1.000.000đ", "Trên 1.000.000đ"; a single account shows "Mọi hóa đơn"
+  - "Sửa" opens the form with the saved values; "Xóa" asks "Xóa tài khoản {bank} {number}?" first; the cards follow each change without opening the page again
+  - The tick is saved at once and is still there in step 3
+- **Run:** manual — layout of the page
+
+## Transfer QR
+
+The total of the bill picks the account. The QR holds the bank, the number, the total and the note "HD {bill number}"; on a temporary bill the note is the name of the table.
+
+### TC-SAL-44: The QR pays into the account of the total
+- **App:** Counter PC, bills paid by "Chuyển khoản"
+- **Precondition:** Techcombank takes bills up to 200.000đ, MB up to 1.000.000đ, Vietcombank has no limit
+- **Steps:**
+  1. Pay bills of 200.000đ, 230.000đ, 1.000.000đ and 1.030.000đ and print each
+- **Expected:**
+  - `GET /print/bill/{id}` holds the QR of Techcombank, MB, MB and Vietcombank in that order, each with the total of its bill
+
+### TC-SAL-45: A bill above every limit
+- **App:** Counter PC, a bill paid by "Chuyển khoản"
+- **Precondition:** Techcombank takes bills up to 200.000đ, MB up to 1.000.000đ; no account is without a limit
+- **Steps:**
+  1. Pay a bill of 1.030.000đ and print it
+  2. Delete both accounts and print the bill again
+- **Expected:**
+  - Step 1: the bill holds the QR of MB, the account with the highest limit
+  - Step 2: the bill holds no QR
+
+### TC-SAL-47: The QR on every bill
+- **App:** Counter PC, page "Tài khoản ngân hàng", then bills
+- **Precondition:** Vietcombank has no limit; "In QR trên mọi hóa đơn" is not ticked
+- **Steps:**
+  1. Print the temporary bill of Bàn 1, pay it by "Tiền mặt" and print the bill
+  2. As the director, tick "In QR trên mọi hóa đơn", then do the same with a second session
+- **Expected:**
+  - Step 1: neither page holds a QR
+  - Step 2: both pages hold the QR of Vietcombank with their total; "Nhật ký" holds "Bật in QR trên mọi hóa đơn" once

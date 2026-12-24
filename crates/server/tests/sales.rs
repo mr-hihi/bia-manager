@@ -9,18 +9,25 @@ use axum::http::{Method, StatusCode};
 use bia_core::bill::{BillDraft, compute_bill};
 use bia_core::catalog::Catalog;
 use bia_core::ids::{Id, UtcMs};
-use bia_core::ops::{Op, ResumeTable};
+use bia_core::ops::{Op, PayBill, PayMethod, ResumeTable};
+use bia_core::print::{BANKS, Bank};
 use bia_core::state::SalesState;
 use bia_core::sync::{fill_path_id, paths};
 use bia_core::testkit;
 use bia_server::clock;
-use common::club::{CASHIER_ROLE, Club, Member, WAITER_ROLE, day_before_today, local_time_on};
+use bia_server::print::vietqr::vietqr_payload;
+use bia_server::qr::render_qr_svg;
+use common::club::{
+    CASHIER_ROLE, Club, Member, WAITER_ROLE, day_before_today, local_time_on, text,
+};
 use serde_json::{Value, json};
 
 const DEVICE: &str = "dev-phone";
 const SESSION: &str = "sess-a";
 const NOTE: &str = "Ít đá";
 const SPECIAL_PRICE: i64 = 35_000;
+const ACCOUNT_NO: &str = "0011001234567";
+const QR_BLOCK: &str = "class=\"qr\"";
 
 /// The seeded club with An at the counter and two products of the seeded menu.
 struct Floor {
@@ -157,12 +164,95 @@ impl Floor {
     }
 
     async fn pay(&self, at: UtcMs) -> Id {
+        self.pay_by(PayMethod::Cash, SESSION, at).await
+    }
+
+    async fn pay_by(&self, method: PayMethod, session: &str, at: UtcMs) -> Id {
         let state = self.sales_state().await;
+        let Op::PayBill(cash_payment) = testkit::pay_cash(&state, &self.catalog, session, at)
+        else {
+            unreachable!("pay_cash builds a payment");
+        };
         let result = self
-            .push(testkit::pay_cash(&state, &self.catalog, SESSION, at))
+            .push(Op::PayBill(PayBill {
+                method,
+                ..cash_payment
+            }))
             .await;
         assert_eq!(result["status"], "applied", "the payment gave {result}");
-        testkit::bill_id(SESSION, at)
+        testkit::bill_id(session, at)
+    }
+
+    /// Turns the table on and off at one moment, so the total is the price of the items alone.
+    async fn order(&self, session: &str, items: &[(&str, i32)], at: UtcMs) {
+        for op in [
+            self.open_table_1(session, at),
+            self.add_items(session, items, at),
+            testkit::stop_table(session, 1, at),
+        ] {
+            let result = self.push(op).await;
+            assert_eq!(result["status"], "applied", "the order gave {result}");
+        }
+    }
+
+    async fn transfer(&self, session: &str, items: &[(&str, i32)], at: UtcMs) -> (Value, String) {
+        self.order(session, items, at).await;
+        let bill_id = self.pay_by(PayMethod::Transfer, session, at).await;
+        (
+            self.bill_no(&bill_id).await,
+            self.printed(paths::PRINT_BILL, &bill_id).await,
+        )
+    }
+
+    async fn bill_no(&self, bill_id: &Id) -> Value {
+        self.club.get(&fill_path_id(paths::BILL, bill_id)).await["bill"]["bill_no"].clone()
+    }
+
+    async fn save_bank_account(
+        &self,
+        method: Method,
+        path: &str,
+        bank: Bank,
+        max_amount: Option<i64>,
+    ) -> (StatusCode, Value) {
+        self.club
+            .as_director(method, path, Some(bank_form(bank, max_amount)))
+            .await
+    }
+
+    async fn add_bank_account(&self, bank: Bank, max_amount: Option<i64>) -> Value {
+        let (status, account) = self
+            .save_bank_account(Method::POST, paths::BANK_ACCOUNTS, bank, max_amount)
+            .await;
+        assert_eq!(status, StatusCode::CREATED, "the account gave {account}");
+        account
+    }
+
+    async fn delete_bank_account(&self, account: &Value) {
+        let (status, body) = self
+            .club
+            .as_director(Method::DELETE, &bank_account_path(account), None)
+            .await;
+        assert_eq!(status, StatusCode::NO_CONTENT, "the delete gave {body}");
+    }
+
+    async fn bank_accounts(&self) -> Value {
+        self.club.get(paths::BANK_SETTINGS).await["accounts"].clone()
+    }
+
+    /// The rows of the audit log about bank accounts and their QR, oldest first.
+    async fn bank_audits(&self) -> Vec<String> {
+        let mut descriptions: Vec<String> = self.club.get(paths::AUDIT).await["rows"]
+            .as_array()
+            .unwrap()
+            .iter()
+            .map(|row| text(&row["description"]))
+            .filter(|description| {
+                description.contains("tài khoản ngân hàng") || description.contains("in QR")
+            })
+            .collect();
+        descriptions.reverse();
+        descriptions
     }
 
     async fn printed(&self, template: &str, id: &Id) -> String {
@@ -186,6 +276,31 @@ fn half_an_hour_ago() -> UtcMs {
 
 fn notes_of(lines: &[Value]) -> Vec<&Value> {
     lines.iter().map(|line| &line["note"]).collect()
+}
+
+fn bank(short_name: &str) -> Bank {
+    BANKS
+        .into_iter()
+        .find(|bank| bank.short_name == short_name)
+        .unwrap()
+}
+
+fn bank_form(bank: Bank, max_amount: Option<i64>) -> Value {
+    json!({
+        "bank_bin": bank.bin,
+        "bank_name": bank.short_name,
+        "account_no": ACCOUNT_NO,
+        "account_name": "NGUYEN VAN A",
+        "max_amount": max_amount,
+    })
+}
+
+fn bank_account_path(account: &Value) -> String {
+    fill_path_id(paths::BANK_ACCOUNT, &Id::from(text(&account["id"])))
+}
+
+fn transfer_qr(bank: Bank, total: i64, note: &str) -> String {
+    render_qr_svg(&vietqr_payload(bank.bin, ACCOUNT_NO, total, note)).unwrap()
 }
 
 mod table_cards {
@@ -627,4 +742,227 @@ mod special_price {
     #[test]
     #[ignore = "manual: layout of the page"]
     fn tc_sal_40_the_panel_opens_at_the_common_price() {}
+}
+
+mod bank_accounts {
+    use super::*;
+
+    #[tokio::test]
+    async fn tc_sal_43_add_change_and_delete_an_account() {
+        let floor = Floor::open().await;
+        let vietcombank = floor.add_bank_account(bank("Vietcombank"), None).await;
+        let techcombank = floor
+            .add_bank_account(bank("Techcombank"), Some(200_000))
+            .await;
+        let techcombank_path = bank_account_path(&techcombank);
+        assert_eq!(
+            floor.bank_accounts().await,
+            json!([techcombank, vietcombank])
+        );
+
+        for (method, path, changed, max_amount, status, message) in [
+            (
+                Method::POST,
+                paths::BANK_ACCOUNTS,
+                "MB",
+                Some(200_000),
+                StatusCode::CONFLICT,
+                "Đã có tài khoản cho mức tiền này",
+            ),
+            (
+                Method::PUT,
+                &techcombank_path,
+                "Techcombank",
+                None,
+                StatusCode::CONFLICT,
+                "Đã có tài khoản cho mức tiền này",
+            ),
+            (
+                Method::POST,
+                paths::BANK_ACCOUNTS,
+                "MB",
+                Some(0),
+                StatusCode::BAD_REQUEST,
+                "Mức tiền phải lớn hơn 0",
+            ),
+        ] {
+            let answer = floor
+                .save_bank_account(method, path, bank(changed), max_amount)
+                .await;
+            assert_eq!((answer.0, &answer.1["message"]), (status, &json!(message)));
+        }
+        assert_eq!(
+            floor.bank_accounts().await,
+            json!([techcombank, vietcombank])
+        );
+
+        for _ in 0..2 {
+            let (status, _) = floor
+                .save_bank_account(
+                    Method::PUT,
+                    &techcombank_path,
+                    bank("Techcombank"),
+                    Some(500_000),
+                )
+                .await;
+            assert_eq!(status, StatusCode::OK);
+        }
+        floor.delete_bank_account(&vietcombank).await;
+        let mut raised = techcombank.clone();
+        raised["max_amount"] = json!(500_000);
+        assert_eq!(floor.bank_accounts().await, json!([raised]));
+        assert_eq!(
+            floor.bank_audits().await,
+            [
+                "Thêm tài khoản ngân hàng Vietcombank 0011001234567, NGUYEN VAN A, \
+                 mức không giới hạn",
+                "Thêm tài khoản ngân hàng Techcombank 0011001234567, NGUYEN VAN A, \
+                 mức đến 200.000 đ",
+                "Sửa tài khoản ngân hàng Techcombank 0011001234567: \
+                 mức đến 200.000 đ → đến 500.000 đ",
+                "Xóa tài khoản ngân hàng Vietcombank 0011001234567",
+            ]
+        );
+
+        let form = Some(bank_form(bank("MB"), Some(1_000_000)));
+        for (method, path, body) in [
+            (Method::GET, paths::BANK_SETTINGS, None),
+            (
+                Method::PUT,
+                paths::BANK_SETTINGS,
+                Some(json!({ "qr_on_receipt": true })),
+            ),
+            (Method::POST, paths::BANK_ACCOUNTS, form.clone()),
+            (Method::PUT, &techcombank_path, form),
+            (Method::DELETE, &techcombank_path, None),
+        ] {
+            let (status, _) = floor
+                .club
+                .send(method.clone(), path, &floor.an.token, body)
+                .await;
+            assert_eq!(status, StatusCode::FORBIDDEN, "{method} {path}");
+        }
+        assert_eq!(
+            floor.club.get(paths::BANK_SETTINGS).await,
+            json!({ "accounts": [raised], "qr_on_receipt": false })
+        );
+    }
+
+    #[test]
+    #[ignore = "manual: layout of the page"]
+    fn tc_sal_46_the_page_of_the_accounts() {}
+}
+
+mod transfer_qr {
+    use super::*;
+
+    #[tokio::test]
+    async fn tc_sal_44_the_qr_pays_into_the_account_of_the_total() {
+        let floor = Floor::open().await;
+        floor.add_bank_account(bank("Vietcombank"), None).await;
+        floor.add_bank_account(bank("MB"), Some(1_000_000)).await;
+        floor
+            .add_bank_account(bank("Techcombank"), Some(200_000))
+            .await;
+        let drink = floor.drink.as_str();
+        let biscuit = floor.biscuit.as_str();
+        for (index, (items, total, receiver)) in [
+            (vec![(drink, 5)], 200_000, "Techcombank"),
+            (vec![(drink, 5), (biscuit, 1)], 230_000, "MB"),
+            (vec![(drink, 25)], 1_000_000, "MB"),
+            (vec![(drink, 25), (biscuit, 1)], 1_030_000, "Vietcombank"),
+        ]
+        .into_iter()
+        .enumerate()
+        {
+            let session = format!("sess-{index}");
+            let at = two_in_the_afternoon().plus_minutes(u32::try_from(index).unwrap());
+            let (bill_no, page) = floor.transfer(&session, &items, at).await;
+            assert!(
+                page.contains(&transfer_qr(
+                    bank(receiver),
+                    total,
+                    &format!("HD {bill_no}")
+                )),
+                "the bill of {total} does not pay into {receiver}"
+            );
+        }
+    }
+
+    #[tokio::test]
+    async fn tc_sal_45_a_bill_above_every_limit() {
+        let floor = Floor::open().await;
+        let accounts = [
+            floor
+                .add_bank_account(bank("Techcombank"), Some(200_000))
+                .await,
+            floor.add_bank_account(bank("MB"), Some(1_000_000)).await,
+        ];
+        let at = two_in_the_afternoon();
+        let items = [(floor.drink.as_str(), 25), (floor.biscuit.as_str(), 1)];
+        let (bill_no, page) = floor.transfer(SESSION, &items, at).await;
+        assert!(page.contains(&transfer_qr(
+            bank("MB"),
+            1_030_000,
+            &format!("HD {bill_no}")
+        )));
+        for account in &accounts {
+            floor.delete_bank_account(account).await;
+        }
+        let again = floor
+            .printed(paths::PRINT_BILL, &testkit::bill_id(SESSION, at))
+            .await;
+        assert!(!again.contains(QR_BLOCK));
+    }
+
+    #[tokio::test]
+    async fn tc_sal_47_the_qr_on_every_bill() {
+        let floor = Floor::open().await;
+        floor.add_bank_account(bank("Vietcombank"), None).await;
+        let items = [(floor.drink.as_str(), 5)];
+        let first_at = two_in_the_afternoon();
+        let second_at = first_at.plus_minutes(1);
+        floor.order(SESSION, &items, first_at).await;
+        let temporary = floor
+            .printed(paths::PRINT_SESSION, &Id::from(SESSION))
+            .await;
+        let bill_id = floor.pay(first_at).await;
+        let bill = floor.printed(paths::PRINT_BILL, &bill_id).await;
+        assert_eq!(
+            [temporary, bill].map(|page| page.contains(QR_BLOCK)),
+            [false; 2]
+        );
+
+        for _ in 0..2 {
+            let (status, _) = floor
+                .club
+                .as_director(
+                    Method::PUT,
+                    paths::BANK_SETTINGS,
+                    Some(json!({ "qr_on_receipt": true })),
+                )
+                .await;
+            assert_eq!(status, StatusCode::OK);
+        }
+        let second_session = "sess-b";
+        floor.order(second_session, &items, second_at).await;
+        let temporary = floor
+            .printed(paths::PRINT_SESSION, &Id::from(second_session))
+            .await;
+        assert!(temporary.contains(&transfer_qr(bank("Vietcombank"), 200_000, "Bàn 1")));
+        let bill_id = floor
+            .pay_by(PayMethod::Cash, second_session, second_at)
+            .await;
+        let bill_no = floor.bill_no(&bill_id).await;
+        let bill = floor.printed(paths::PRINT_BILL, &bill_id).await;
+        assert!(bill.contains(&transfer_qr(
+            bank("Vietcombank"),
+            200_000,
+            &format!("HD {bill_no}")
+        )));
+        assert_eq!(
+            floor.bank_audits().await[1..],
+            ["Bật in QR trên mọi hóa đơn"]
+        );
+    }
 }

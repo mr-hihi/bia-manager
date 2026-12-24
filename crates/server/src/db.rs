@@ -10,7 +10,7 @@ use rusqlite::functions::FunctionFlags;
 
 use crate::error::{ApiError, ApiResult};
 
-const MIGRATIONS: [&str; 13] = [
+const MIGRATIONS: [&str; 14] = [
     include_str!("../migrations/0001_init.sql"),
     include_str!("../migrations/0002_print.sql"),
     include_str!("../migrations/0003_customer_birth_date.sql"),
@@ -24,6 +24,7 @@ const MIGRATIONS: [&str; 13] = [
     include_str!("../migrations/0011_payroll.sql"),
     include_str!("../migrations/0012_product_photos.sql"),
     include_str!("../migrations/0013_staff_attendance.sql"),
+    include_str!("../migrations/0014_transfer_accounts.sql"),
 ];
 const BUSY_TIMEOUT: Duration = Duration::from_millis(5_000);
 
@@ -160,9 +161,12 @@ pub(crate) fn migrate(conn: &mut Connection) -> anyhow::Result<()> {
 mod tests {
     use std::path::PathBuf;
 
+    use bia_core::ids::Id;
+    use bia_core::print::{BankAccount, BankSettings};
     use tempfile::TempDir;
 
     use super::*;
+    use crate::store::print::find_bank_settings;
 
     fn temp_db_path() -> (TempDir, PathBuf) {
         let dir = tempfile::tempdir().unwrap();
@@ -255,14 +259,14 @@ mod tests {
     #[test]
     fn open_migrates_to_the_last_version_with_wal_full_sync_and_foreign_keys() {
         let (_dir, path) = temp_db_path();
-        assert_eq!(opened_pragmas(&path), ["13", "wal", "2", "1"]);
+        assert_eq!(opened_pragmas(&path), ["14", "wal", "2", "1"]);
     }
 
     #[test]
     fn reopening_keeps_the_data_and_does_not_run_the_migration_again() {
         let (_dir, path) = temp_db_path();
         assert_eq!(meta_value_after_reopen(&path), "kept");
-        assert_eq!(opened_pragmas(&path)[0], "13");
+        assert_eq!(opened_pragmas(&path)[0], "14");
     }
 
     #[test]
@@ -282,7 +286,7 @@ mod tests {
         let (_dir, path) = temp_db_path();
         assert_eq!(
             open_error_of_a_newer_database(&path),
-            "The database schema version 99 is newer than this program knows (13)"
+            "The database schema version 99 is newer than this program knows (14)"
         );
     }
 
@@ -290,16 +294,24 @@ mod tests {
     fn a_version_1_database_gains_the_print_tables_and_keeps_its_data() {
         let (_dir, path) = temp_db_path();
         assert_eq!(meta_value_after_upgrade_from_version_1(&path), "kept");
-        assert_eq!(opened_pragmas(&path)[0], "13");
+        assert_eq!(opened_pragmas(&path)[0], "14");
+    }
+
+    fn club_upgraded_from(version: usize, rows: &str, path: &Path) -> Db {
+        let conn = Connection::open(path).unwrap();
+        for sql in &MIGRATIONS[..version] {
+            conn.execute_batch(sql).unwrap();
+        }
+        conn.pragma_update(None, "user_version", i64::try_from(version).unwrap())
+            .unwrap();
+        conn.execute_batch(rows).unwrap();
+        drop(conn);
+        Db::open(path).unwrap()
     }
 
     fn club_upgraded_from_version_9(path: &Path) -> Db {
-        let conn = Connection::open(path).unwrap();
-        for sql in &MIGRATIONS[..9] {
-            conn.execute_batch(sql).unwrap();
-        }
-        conn.pragma_update(None, "user_version", 9).unwrap();
-        conn.execute_batch(
+        club_upgraded_from(
+            9,
             "INSERT INTO meta (key, value) VALUES ('catalog_version', '7'); \
              INSERT INTO permissions VALUES ('NHANVIEN.LUONG', 'NHANVIEN', 'NHÂN VIÊN', 'Lương', 1); \
              INSERT INTO roles (id, name, is_director, codes) VALUES \
@@ -307,10 +319,48 @@ mod tests {
                  ('role-2', 'Quản lý', 0, '[\"NHANVIEN.LUONG\"]'), \
                  ('role-3', 'Thu Ngân', 0, '[]'), \
                  ('role-4', 'Phục vụ', 0, '[\"BANHANG.XEM\"]');",
+            path,
         )
-        .unwrap();
-        drop(conn);
-        Db::open(path).unwrap()
+    }
+
+    fn bank_settings_after_upgrade_from_version_13(rows: &str) -> BankSettings {
+        let (_dir, path) = temp_db_path();
+        let db = club_upgraded_from(13, rows, &path);
+        let conn = db.conn.lock().unwrap();
+        find_bank_settings(&conn).unwrap()
+    }
+
+    #[test]
+    fn the_bank_account_of_a_running_club_takes_every_amount_and_its_qr_choice_stays() {
+        let kept = |qr_on_receipt: i32| {
+            bank_settings_after_upgrade_from_version_13(&format!(
+                "INSERT INTO bank_accounts VALUES \
+                 (1, '970436', 'Vietcombank', '0011001234567', 'NGUYEN VAN A', {qr_on_receipt});"
+            ))
+        };
+        let upgraded = |qr_on_receipt: bool| BankSettings {
+            accounts: vec![BankAccount {
+                id: Id::from("bank-1"),
+                bank_bin: String::from("970436"),
+                bank_name: String::from("Vietcombank"),
+                account_no: String::from("0011001234567"),
+                account_name: String::from("NGUYEN VAN A"),
+                max_amount: None,
+            }],
+            qr_on_receipt,
+        };
+        assert_eq!([kept(1), kept(0)], [upgraded(true), upgraded(false)]);
+    }
+
+    #[test]
+    fn a_running_club_without_a_bank_account_still_has_none_after_the_upgrade() {
+        assert_eq!(
+            bank_settings_after_upgrade_from_version_13(""),
+            BankSettings {
+                accounts: Vec::new(),
+                qr_on_receipt: false,
+            }
+        );
     }
 
     #[test]

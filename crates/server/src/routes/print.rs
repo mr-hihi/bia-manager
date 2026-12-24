@@ -57,11 +57,11 @@ async fn print_session(
 }
 
 async fn render_receipt_page(state: &AppState, receipt: &ReceiptData) -> ApiResult<Html<String>> {
-    let bank = state.db.call(|conn| print::find_bank_account(conn)).await?;
-    let qr_svg = bank
-        .map(|bank| render_transfer_qr(&bank, receipt))
-        .transpose()?
-        .flatten();
+    let bank = state
+        .db
+        .call(|conn| print::find_bank_settings(conn))
+        .await?;
+    let qr_svg = render_transfer_qr(&bank, receipt)?;
     let club = state.catalog.read().await.club.clone();
     Ok(Html(render_receipt(&club, receipt, qr_svg.as_deref())))
 }
@@ -224,7 +224,7 @@ mod tests {
     use axum::http::{Method, Request, StatusCode};
     use bia_core::ids::UtcMs;
     use bia_core::ops::{Op, OpEnvelope};
-    use bia_core::print::BankAccount;
+    use bia_core::print::{BankAccount, BankSettings};
     use bia_core::sync::{PushRequest, PushResponse, fill_path_id};
     use bia_core::testkit::{self, ids, sample_catalog};
     use tempfile::TempDir;
@@ -588,12 +588,17 @@ mod tests {
         ]
     }
 
-    async fn qr_on_cash_receipt(bank: Option<BankAccount>) -> bool {
+    async fn qr_on_cash_receipt(bank: Option<BankSettings>) -> bool {
         let club = PrintClub::open(ids::CASHIER).await;
         if let Some(bank) = bank {
             club.state
                 .db
-                .call(move |conn| print::save_bank_account(conn, &bank))
+                .call(move |conn| {
+                    for account in &bank.accounts {
+                        print::save_bank_account(conn, account)?;
+                    }
+                    print::save_receipt_qr(conn, bank.qr_on_receipt)
+                })
                 .await
                 .unwrap();
         }
@@ -605,12 +610,16 @@ mod tests {
             .contains("class=\"qr\"")
     }
 
-    fn club_bank(qr_on_receipt: bool) -> Option<BankAccount> {
-        Some(BankAccount {
-            bank_bin: String::from("970436"),
-            bank_name: String::from("Vietcombank"),
-            account_no: String::from("0011001234567"),
-            account_name: String::from("NGUYEN VAN A"),
+    fn club_bank(qr_on_receipt: bool) -> Option<BankSettings> {
+        Some(BankSettings {
+            accounts: vec![BankAccount {
+                id: Id::from("bank-1"),
+                bank_bin: String::from("970436"),
+                bank_name: String::from("Vietcombank"),
+                account_no: String::from("0011001234567"),
+                account_name: String::from("NGUYEN VAN A"),
+                max_amount: None,
+            }],
             qr_on_receipt,
         })
     }

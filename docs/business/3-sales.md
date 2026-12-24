@@ -15,3 +15,6 @@
 - Order lines
   - Kitchen note
   - Special price
+- Payment
+  - Bank accounts
+  - Transfer QR

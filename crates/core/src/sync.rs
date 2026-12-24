@@ -32,6 +32,8 @@ pub mod paths {
     pub const PRINT_BILL: &str = "/print/bill/{id}";
     pub const PRINT_SESSION: &str = "/print/session/{id}";
     pub const BANK_SETTINGS: &str = "/api/settings/bank";
+    pub const BANK_ACCOUNTS: &str = "/api/settings/bank/accounts";
+    pub const BANK_ACCOUNT: &str = "/api/settings/bank/accounts/{id}";
     pub const SYSTEM_INFO: &str = "/api/system/info";
     pub const SYSTEM_AUTOSTART: &str = "/api/system/autostart";
     pub const SYSTEM_FIREWALL: &str = "/api/system/firewall";
