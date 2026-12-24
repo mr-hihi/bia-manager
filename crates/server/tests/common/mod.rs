@@ -230,7 +230,6 @@ impl Shop {
                 &token,
                 Some(json!({
                     "counted_cash": counted_cash,
-                    "counted_transfer": 0,
                     "left_cash": 0,
                     "note": note,
                 })),

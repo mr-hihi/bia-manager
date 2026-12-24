@@ -22,7 +22,6 @@ pub struct ShiftClosing {
     pub staff: ShiftStaff,
     pub receiver: Option<ShiftStaff>,
     pub counted_cash: Vnd,
-    pub counted_transfer: Vnd,
     pub left_cash: Vnd,
     pub note: String,
 }
@@ -136,7 +135,6 @@ pub fn mark_late_bill(tx: &Transaction, bill: &Bill, received_at: UtcMs) -> ApiR
 pub fn close(tx: &Transaction, closing: ShiftClosing, now: UtcMs) -> ApiResult<Shift> {
     let sales = find_sales(tx, now)?;
     let cash_gap = compare_cash(closing.counted_cash, sales.opening_cash + sales.cash);
-    let transfer_gap = compare_cash(closing.counted_transfer, sales.transfer);
     let (receiver_id, receiver_name) = closing
         .receiver
         .map(|receiver| (receiver.id, receiver.name))
@@ -153,13 +151,13 @@ pub fn close(tx: &Transaction, closing: ShiftClosing, now: UtcMs) -> ApiResult<S
         opening_cash: sales.opening_cash,
         counted_cash: closing.counted_cash,
         computed_cash: sales.cash,
-        counted_transfer: Some(closing.counted_transfer),
+        counted_transfer: None,
         computed_transfer: sales.transfer,
         late_bill_count: sales.late_bill_count,
         lost: cash_gap.lost,
         excess: cash_gap.excess,
-        transfer_lost: transfer_gap.lost,
-        transfer_excess: transfer_gap.excess,
+        transfer_lost: 0,
+        transfer_excess: 0,
         left_cash: closing.left_cash,
         note: closing.note,
     };
@@ -262,7 +260,6 @@ mod tests {
             staff: cashier(),
             receiver: None,
             counted_cash,
-            counted_transfer: 0,
             left_cash,
             note: String::from("Giao ca"),
         }
@@ -606,22 +603,18 @@ mod tests {
     }
 
     #[test]
-    fn transfers_seen_are_compared_with_the_machine_apart_from_the_cash() {
+    fn a_closed_shift_keeps_the_transfers_of_the_machine_and_no_count_of_them() {
         let (mut conn, [cash, transfer, _]) = day_with_cash_transfer_and_cancelled_bills();
-        let shift = close_with(
-            &mut conn,
-            ShiftClosing {
-                counted_transfer: transfer.draft.total + 7_000,
-                ..end_of_day(cash.draft.total, 0)
-            },
-            local_time(18, 0),
-        );
+        close_at(&mut conn, cash.draft.total, local_time(18, 0));
+        let shift = find_last(&conn).unwrap().unwrap();
         assert_eq!(
             (
-                (shift.lost, shift.excess),
-                (shift.transfer_lost, shift.transfer_excess)
+                shift.computed_transfer,
+                shift.counted_transfer,
+                shift.transfer_lost,
+                shift.transfer_excess
             ),
-            ((0, 0), (0, 7_000))
+            (transfer.draft.total, None, 0, 0)
         );
     }
 

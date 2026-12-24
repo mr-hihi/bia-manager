@@ -226,13 +226,13 @@ Shared data: director "Chủ quán"; cashiers "An" and "Bình" (role Thu Ngân);
   - API: `GET /api/shifts/preview` answers `opening_cash` 1640000 and `expected_cash` = 1640000 + the bill
   - The shift is recorded with `lost` 0 and `excess` 0 ("Khớp")
 
-### TC-SHA-16: The transfers seen are compared with the machine
+### TC-SHA-16: The shift records the transfers of the machine only
 - **App:** Counter PC, page "Giao ca"
 - **Precondition:** 1 bill paid by transfer in the open shift
 - **Steps:**
-  1. End the working day with "Tiền trong thẻ" 10.000đ below the machine's transfers
+  1. End the working day
 - **Expected:**
-  - The shift holds `computed_transfer` = the bill, `transfer_lost` 10000, `transfer_excess` 0
+  - The shift holds `computed_transfer` = the bill, `counted_transfer` null, `transfer_lost` 0, `transfer_excess` 0
 
 ### TC-SHA-17: Cancelled and late bills in the count
 - **App:** Counter PC, page "Giao ca"
@@ -248,7 +248,7 @@ Shared data: director "Chủ quán"; cashiers "An" and "Bình" (role Thu Ngân);
 - **App:** Counter PC, page "Giao ca"
 - **Precondition:** An is "Đang làm"
 - **Steps:**
-  1. End the working day with "Tiền mặt" -1, then 10.000.000.001, then "Tiền trong thẻ" -1, then a note of 301 characters
+  1. End the working day with "Tiền mặt" -1, then 10.000.000.001, then a note of 301 characters
 - **Expected:**
   - API: each answers 400 `invalid_input`; no shift is recorded
 
@@ -258,7 +258,7 @@ Shared data: director "Chủ quán"; cashiers "An" and "Bình" (role Thu Ngân);
 - **App:** Counter PC, page "Giao ca"
 - **Precondition:** An clocked in 8 hours ago; Bình has not clocked in
 - **Steps:**
-  1. As An, choose "Bình" in "Chọn người nhận ca", fill "Tiền mặt" 1.640.000, "Tiền trong thẻ" 0, "Chú thích" "đổi 1tr5", Bình's password
+  1. As An, choose "Bình" in "Chọn người nhận ca", fill "Tiền mặt" 1.640.000, "Chú thích" "đổi 1tr5", Bình's password
   2. Click "Giao ca"
 - **Expected:**
   - API: `POST /api/shifts/handover` answers 200 with the shift (`kind` `handover`, receiver "Bình", note "đổi 1tr5") and Bình's session
@@ -324,9 +324,15 @@ Shared data: director "Chủ quán"; cashiers "An" and "Bình" (role Thu Ngân);
 - **Precondition:** An is "Đang làm"
 - **Steps:**
   1. Open "Giao ca"
+  2. Type a "Tiền mặt" below "Tiền mặt phải có"
+  3. Type a "Chú thích" of 300 characters with a line break made by Enter
+  4. Click "Kết thúc ngày làm việc", close the confirmation, then hand the shift over to Bình
+  5. As the director, open the list "Các ca đã chốt"
 - **Expected:**
-  - The dialog shows "Chọn người nhận ca", "Tiền mặt", "Tiền trong thẻ" filled with the machine's transfers, "Chú thích", "Mật khẩu người nhận ca" with a show / hide button, and the buttons "Kết thúc ngày làm việc" and "Giao ca"
-  - Typing "Tiền mặt" updates "Thiếu …" / "Thừa …" / "Khớp" at once
+  - The dialog shows exactly the fields "Chọn người nhận ca", "Tiền mặt", "Chú thích", "Mật khẩu người nhận ca" with a show / hide button, and the buttons "Kết thúc ngày làm việc" and "Giao ca"; the facts above them include "Tiền mặt phải có" and "Chuyển khoản theo máy"
+  - Neither the dialog, the confirmation of step 4 nor the message "Đã giao ca cho Bình" says "Thiếu", "Thừa" or "Khớp"
+  - The field "Chú thích" is as wide as the other fields, wraps the text at its edge and grows until every line shows without scrolling
+  - The list shows the whole note with its line break, wrapped inside its column; "Chênh tiền mặt" shows "Thiếu …"; "Chuyển khoản thấy" and "Chênh chuyển khoản" show "—"
 - **Run:** manual — layout of the page
 
 ### TC-SHA-27: No handover while the counter PC is off

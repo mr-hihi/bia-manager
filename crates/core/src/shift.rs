@@ -96,7 +96,6 @@ pub struct ShiftHandover {
     pub receiver_password: String,
     pub device_id: Id,
     pub counted_cash: Vnd,
-    pub counted_transfer: Vnd,
     pub note: String,
 }
 
@@ -109,7 +108,6 @@ pub struct HandoverReply {
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
 pub struct DayEnd {
     pub counted_cash: Vnd,
-    pub counted_transfer: Vnd,
     pub left_cash: Vnd,
     pub note: String,
 }

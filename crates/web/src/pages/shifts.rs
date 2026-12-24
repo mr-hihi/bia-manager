@@ -4,7 +4,7 @@ use bia_core::money::{MONEY_UNIT, MoneyTextProblem, Vnd, format_vnd, parse_vnd};
 use bia_core::perm;
 use bia_core::shift::{
     DayEnd, DayEndReply, HandoverReply, MAX_COUNTED_CASH, MAX_SHIFT_NOTE_CHARS, Shift, ShiftFilter,
-    ShiftHandover, ShiftPreview, ShiftStaff, compare_cash,
+    ShiftHandover, ShiftPreview, ShiftStaff,
 };
 use bia_core::sync::paths;
 use leptos::ev::SubmitEvent;
@@ -41,12 +41,12 @@ const LIST_HEADERS: [&str; 15] = [
     "Chú thích",
 ];
 const CASH_LABEL: &str = "Tiền mặt";
-const TRANSFER_LABEL: &str = "Tiền trong thẻ";
 const LEFT_CASH_LABEL: &str = "Tiền để lại két";
 const RECEIVER_MISSING: &str = "Vui lòng chọn người nhận ca";
 const PASSWORD_MISSING: &str = "Vui lòng nhập mật khẩu người nhận ca";
 const LEFT_CASH_TOO_HIGH: &str = "Tiền để lại két không được lớn hơn tiền mặt đếm được";
 const NOT_COUNTED: &str = "—";
+const NOTE_ROWS: u32 = 3;
 
 fn parse_cash(text: &str, label: &str) -> Result<Vnd, String> {
     match parse_vnd(text) {
@@ -68,12 +68,6 @@ fn parse_left_cash(text: &str, counted_cash: Vnd) -> Result<Vnd, String> {
     Ok(left_cash)
 }
 
-fn describe_live_gap(text: &str, expected: Vnd) -> Option<String> {
-    parse_cash(text, "")
-        .ok()
-        .map(|amount| compare_cash(amount, expected).describe())
-}
-
 fn describe_open_tables(count: u64) -> Option<String> {
     (count > 0).then(|| format!("Còn {count} bàn đang chơi"))
 }
@@ -91,14 +85,6 @@ fn describe_still_working(preview: &ShiftPreview, own_id: Option<&Id>) -> Option
             names.join(", ")
         )
     })
-}
-
-fn describe_result(title: &str, shift: &Shift) -> String {
-    format!(
-        "{title} · Tiền mặt: {} · Chuyển khoản: {}",
-        shift.cash_gap().describe(),
-        shift.transfer_gap().describe()
-    )
 }
 
 fn shift_to_cells(shift: &Shift, clock: &LocalClock) -> Vec<String> {
@@ -224,16 +210,12 @@ fn ClosedShifts(load_count: RwSignal<u32>) -> impl IntoView {
 #[derive(Clone, Copy)]
 struct CountInputs {
     cash: RwSignal<String>,
-    transfer: RwSignal<String>,
     note: RwSignal<String>,
 }
 
 impl CountInputs {
-    fn read(&self) -> Result<(Vnd, Vnd), String> {
-        Ok((
-            parse_cash(&self.cash.get_untracked(), CASH_LABEL)?,
-            parse_cash(&self.transfer.get_untracked(), TRANSFER_LABEL)?,
-        ))
+    fn read(&self) -> Result<Vnd, String> {
+        parse_cash(&self.cash.get_untracked(), CASH_LABEL)
     }
 }
 
@@ -249,7 +231,6 @@ fn HandoverForm(
     let toast = use_toast();
     let count = CountInputs {
         cash: RwSignal::new(String::new()),
-        transfer: RwSignal::new(format_vnd(preview.transfer)),
         note: RwSignal::new(String::new()),
     };
     let receiver = RwSignal::new(String::new());
@@ -264,11 +245,10 @@ fn HandoverForm(
             .iter()
             .map(|receiver| (&receiver.id, receiver.name.as_str())),
     );
-    let (expected_cash, machine_transfer) = (preview.expected_cash, preview.transfer);
     let read_handover = move || -> Result<ShiftHandover, String> {
         let receiver_id =
             pick_chosen_id(&receiver.get_untracked()).ok_or_else(|| RECEIVER_MISSING.to_owned())?;
-        let (counted_cash, counted_transfer) = count.read()?;
+        let counted_cash = count.read()?;
         let receiver_password = password.get_untracked();
         if receiver_password.is_empty() {
             return Err(PASSWORD_MISSING.to_owned());
@@ -278,7 +258,6 @@ fn HandoverForm(
             receiver_password,
             device_id: load_or_create_device_id(),
             counted_cash,
-            counted_transfer,
             note: count.note.get_untracked(),
         })
     };
@@ -299,8 +278,10 @@ fn HandoverForm(
                 .await
             {
                 Ok(reply) => {
-                    let title = format!("Đã giao ca cho {}", reply.login.me.name);
-                    toast.show(describe_result(&title, &reply.shift), ToastKind::Success);
+                    toast.show(
+                        format!("Đã giao ca cho {}", reply.login.me.name),
+                        ToastKind::Success,
+                    );
                     if let Err(error) = auth.set_session(reply.login.token, reply.login.me) {
                         toast.show(error.to_string(), ToastKind::Error);
                     }
@@ -365,25 +346,13 @@ fn HandoverForm(
             <Field label=CASH_LABEL>
                 <input type="text" inputmode="numeric" name="counted_cash" bind:value=count.cash />
             </Field>
-            <p class="shift-gap">{move || describe_live_gap(&count.cash.get(), expected_cash)}</p>
-            <Field label=TRANSFER_LABEL>
-                <input
-                    type="text"
-                    inputmode="numeric"
-                    name="counted_transfer"
-                    bind:value=count.transfer
-                />
-            </Field>
-            <p class="shift-gap">
-                {move || describe_live_gap(&count.transfer.get(), machine_transfer)}
-            </p>
             <Field label="Chú thích">
-                <input
-                    type="text"
+                <textarea
                     name="note"
+                    rows=NOTE_ROWS
                     maxlength=MAX_SHIFT_NOTE_CHARS
                     bind:value=count.note
-                />
+                ></textarea>
             </Field>
             <Field label="Mật khẩu người nhận ca">
                 <span class="password-field">
@@ -442,44 +411,25 @@ fn DayEndForm(
     let left_cash = RwSignal::new(String::new());
     let error_message = RwSignal::new(None::<String>);
     let is_sending = RwSignal::new(false);
-    let summary = move || {
+    let warnings = move || {
         let own_id = auth.me.with(|me| me.as_ref().map(|me| me.id.clone()));
         preview.with(|preview| {
             preview.as_ref().map(|preview| {
-                let lines = [
-                    count
-                        .cash
-                        .with(|text| describe_live_gap(text, preview.expected_cash))
-                        .map(|gap| format!("{CASH_LABEL}: {gap}")),
-                    count
-                        .transfer
-                        .with(|text| describe_live_gap(text, preview.transfer))
-                        .map(|gap| format!("{TRANSFER_LABEL}: {gap}")),
-                ];
-                let warnings = [
+                [
                     describe_open_tables(preview.open_table_count),
                     describe_still_working(preview, own_id.as_ref()),
-                ];
-                view! {
-                    {lines
-                        .into_iter()
-                        .flatten()
-                        .map(|line| view! { <p class="settings-hint">{line}</p> })
-                        .collect_view()}
-                    {warnings
-                        .into_iter()
-                        .flatten()
-                        .map(|warning| view! { <p class="detail-warning">{warning}</p> })
-                        .collect_view()}
-                }
+                ]
+                .into_iter()
+                .flatten()
+                .map(|warning| view! { <p class="detail-warning">{warning}</p> })
+                .collect_view()
             })
         })
     };
     let read_day_end = move || -> Result<DayEnd, String> {
-        let (counted_cash, counted_transfer) = count.read()?;
+        let counted_cash = count.read()?;
         Ok(DayEnd {
             counted_cash,
-            counted_transfer,
             left_cash: parse_left_cash(&left_cash.get_untracked(), counted_cash)?,
             note: count.note.get_untracked(),
         })
@@ -500,9 +450,9 @@ fn DayEndForm(
                 .post::<_, DayEndReply>(paths::SHIFT_END_DAY, &request)
                 .await
             {
-                Ok(reply) => {
+                Ok(_) => {
                     toast.show(
-                        describe_result("Đã kết thúc ngày làm việc", &reply.shift),
+                        String::from("Đã kết thúc ngày làm việc"),
                         ToastKind::Success,
                     );
                     open.set(false);
@@ -517,7 +467,7 @@ fn DayEndForm(
     };
     view! {
         <form novalidate on:submit=end_day>
-            {summary}
+            {warnings}
             <Field label="Tiền để lại két*">
                 <input type="text" inputmode="numeric" name="left_cash" bind:value=left_cash />
             </Field>
@@ -639,20 +589,6 @@ mod tests {
     }
 
     #[test]
-    fn the_gap_shows_only_once_the_amount_can_be_read() {
-        assert_eq!(
-            ["", "900.000", "1.000.000", "1.050.000"]
-                .map(|text| describe_live_gap(text, 1_000_000)),
-            [
-                None,
-                Some(String::from("Thiếu 100.000đ")),
-                Some(String::from("Khớp")),
-                Some(String::from("Thừa 50.000đ")),
-            ]
-        );
-    }
-
-    #[test]
     fn the_end_of_the_day_warns_about_running_tables_and_the_others_still_working() {
         assert_eq!(
             [0, 1].map(describe_open_tables),
@@ -696,13 +632,13 @@ mod tests {
     }
 
     #[test]
-    fn a_shift_of_an_older_version_shows_no_transfer_count() {
-        let old = Shift {
+    fn a_shift_without_a_transfer_count_shows_dashes() {
+        let uncounted = Shift {
             counted_transfer: None,
             ..shift()
         };
         assert_eq!(
-            shift_to_cells(&old, &LocalClock::default())[10..12],
+            shift_to_cells(&uncounted, &LocalClock::default())[10..12],
             [NOT_COUNTED, NOT_COUNTED]
         );
     }

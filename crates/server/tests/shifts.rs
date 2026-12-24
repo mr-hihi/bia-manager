@@ -2,10 +2,12 @@ mod common;
 
 use axum::http::{Method, StatusCode};
 use bia_core::ids::{Id, UtcMs};
+use bia_core::money::format_vnd;
 use bia_core::ops::PayMethod;
 use bia_core::shift::MAX_COUNTED_CASH;
 use bia_core::sync::paths;
 use bia_server::clock;
+use common::club::{CASHIER_ROLE, COUNTER_PC, Club, PASSWORD, text};
 use common::{Shop, bill_path};
 use serde_json::{Value, json};
 
@@ -51,15 +53,16 @@ async fn day_with_a_cash_and_a_transfer_sale() -> Day {
     }
 }
 
-async fn shift_close_audit_rows(shop: &Shop) -> Vec<(Option<String>, String)> {
+async fn shift_close_audit_rows(shop: &Shop) -> Vec<(Option<String>, String, String)> {
     shop.state
         .db
         .call(|conn| {
             let mut statement = conn.prepare(
-                "SELECT actor_id, source FROM audit_log WHERE action = 'SHIFT_CLOSE' ORDER BY id",
+                "SELECT actor_id, source, description FROM audit_log \
+                 WHERE action = 'SHIFT_CLOSE' ORDER BY id",
             )?;
             let rows = statement
-                .query_map([], |row| Ok((row.get(0)?, row.get(1)?)))?
+                .query_map([], |row| Ok((row.get(0)?, row.get(1)?, row.get(2)?)))?
                 .collect::<rusqlite::Result<Vec<_>>>()?;
             Ok(rows)
         })
@@ -107,7 +110,7 @@ async fn a_cancelled_bill_leaves_the_shift_totals() {
 #[tokio::test]
 async fn closing_a_shift_records_what_is_missing_and_starts_the_next_shift_empty() {
     let day = day_with_a_cash_and_a_transfer_sale().await;
-    let (status, shift) = close(&day.shop, day.cash - 10_000, "  Giao ca  ").await;
+    let (status, shift) = close(&day.shop, day.cash - 10_000, "  Giao ca\nđổi 1tr5  ").await;
     let preview = day.shop.get(paths::SHIFT_PREVIEW).await;
     let listed = day.shop.get(paths::SHIFTS).await;
     assert_eq!(
@@ -130,7 +133,7 @@ async fn closing_a_shift_records_what_is_missing_and_starts_the_next_shift_empty
             Some(day.transfer),
             Some(10_000),
             Some(0),
-            Some("Giao ca"),
+            Some("Giao ca\nđổi 1tr5"),
             Some(0),
             Some(1),
             true
@@ -209,12 +212,22 @@ async fn a_late_bill_is_counted_by_one_shift_only() {
 }
 
 #[tokio::test]
-async fn closing_a_shift_leaves_an_audit_row_with_the_staff_and_the_address() {
+async fn closing_a_shift_leaves_an_audit_row_with_the_staff_the_address_and_the_money() {
     let day = day_with_a_cash_and_a_transfer_sale().await;
-    close(&day.shop, day.cash, "").await;
+    close(&day.shop, day.cash - 10_000, "").await;
     assert_eq!(
         shift_close_audit_rows(&day.shop).await,
-        vec![(Some(String::from("staff-director")), String::from(PHONE_IP))]
+        vec![(
+            Some(String::from("staff-director")),
+            String::from(PHONE_IP),
+            format!(
+                "Kết thúc ngày: tiền mặt đếm {}, phải có {} · Thiếu 10.000đ; \
+                 chuyển khoản theo máy {}; để lại két 0",
+                format_vnd(day.cash - 10_000),
+                format_vnd(day.cash),
+                format_vnd(day.transfer)
+            )
+        )]
     );
 }
 
@@ -242,6 +255,50 @@ async fn a_close_needs_a_counted_amount_in_range_and_a_short_note() {
 }
 
 #[tokio::test]
+async fn a_count_of_the_transfers_sent_by_an_older_phone_is_ignored() {
+    let club = Club::open().await;
+    let binh = club.hire("binh", "Bình", CASHIER_ROLE).await;
+    let an = club.hire_and_sign_in("an", "An", CASHIER_ROLE).await;
+    let (handed_over, reply) = club
+        .send(
+            Method::POST,
+            paths::SHIFT_HANDOVER,
+            &an.token,
+            Some(json!({
+                "receiver_id": binh.id,
+                "receiver_password": PASSWORD,
+                "device_id": COUNTER_PC,
+                "counted_cash": 0,
+                "counted_transfer": 70_000,
+                "note": "",
+            })),
+        )
+        .await;
+    let (ended, _) = club
+        .send(
+            Method::POST,
+            paths::SHIFT_END_DAY,
+            &text(&reply["login"]["token"]),
+            Some(json!({
+                "counted_cash": 0,
+                "counted_transfer": 70_000,
+                "left_cash": 0,
+                "note": "",
+            })),
+        )
+        .await;
+    let listed = club.get(paths::SHIFTS).await;
+    assert_eq!([handed_over, ended], [StatusCode::OK; 2]);
+    assert_eq!(
+        [0, 1].map(|index| (
+            &listed[index]["counted_transfer"],
+            listed[index]["transfer_excess"].as_i64()
+        )),
+        [(&Value::Null, Some(0)); 2]
+    );
+}
+
+#[tokio::test]
 async fn a_cashier_cannot_preview_close_or_list_shifts() {
     let shop = Shop::open().await;
     let (preview, _) = shop
@@ -253,7 +310,6 @@ async fn a_cashier_cannot_preview_close_or_list_shifts() {
             paths::SHIFT_END_DAY,
             Some(json!({
                 "counted_cash": 0,
-                "counted_transfer": 0,
                 "left_cash": 0,
                 "note": "",
             })),

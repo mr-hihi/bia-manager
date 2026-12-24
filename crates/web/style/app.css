@@ -363,6 +363,13 @@ button {
   background: var(--color-surface);
 }
 
+.field textarea {
+  min-height: calc(3lh + 2 * var(--space-2) + 2px);
+  field-sizing: content;
+  resize: vertical;
+  overflow-wrap: anywhere;
+}
+
 .search-input {
   width: 100%;
   min-height: var(--tap-size);
@@ -2324,6 +2331,16 @@ button {
   margin-bottom: var(--space-4);
 }
 
+.shifts-page .settings-form {
+  max-width: none;
+}
+
+.shifts-page .data-table td:last-child {
+  min-width: 280px;
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+}
+
 .password-field {
   display: flex;
   gap: var(--space-2);
@@ -2358,11 +2375,6 @@ button {
 
 .list-total {
   margin: var(--space-3) 0;
-  font-weight: 700;
-}
-
-.shift-gap {
-  min-height: var(--space-5);
   font-weight: 700;
 }
 

@@ -90,7 +90,7 @@ async fn post_handover(
     Json(body): Json<ShiftHandover>,
 ) -> ApiResult<Json<HandoverReply>> {
     actor.require(perm::BANHANG_CHOTCA)?;
-    let count = DrawerCount::check(body.counted_cash, body.counted_transfer, &body.note)?;
+    let count = DrawerCount::check(body.counted_cash, &body.note)?;
     run_to_completion(hand_over(state, actor, client.ip(), body, count))
         .await
         .map(Json)
@@ -103,7 +103,7 @@ async fn post_day_end(
     Json(body): Json<DayEnd>,
 ) -> ApiResult<Json<DayEndReply>> {
     actor.require(perm::BANHANG_CHOTCA)?;
-    let count = DrawerCount::check(body.counted_cash, body.counted_transfer, &body.note)?;
+    let count = DrawerCount::check(body.counted_cash, &body.note)?;
     if !(0..=count.cash).contains(&body.left_cash) {
         return Err(ApiError::invalid_input(
             "Tiền để lại két phải từ 0 đến số tiền mặt đếm được",
@@ -126,7 +126,6 @@ async fn post_day_end(
                     },
                     receiver: None,
                     counted_cash: count.cash,
-                    counted_transfer: count.transfer,
                     left_cash: body.left_cash,
                     note: count.note,
                 },
@@ -151,28 +150,25 @@ async fn post_day_end(
 
 struct DrawerCount {
     cash: Vnd,
-    transfer: Vnd,
     note: String,
 }
 
 impl DrawerCount {
-    fn check(cash: Vnd, transfer: Vnd, note: &str) -> ApiResult<DrawerCount> {
-        check_counted(cash, "Tiền mặt")?;
-        check_counted(transfer, "Tiền trong thẻ")?;
+    fn check(cash: Vnd, note: &str) -> ApiResult<DrawerCount> {
+        check_counted_cash(cash)?;
         Ok(DrawerCount {
             cash,
-            transfer,
             note: trim_within(note, MAX_SHIFT_NOTE_CHARS, "Chú thích")?,
         })
     }
 }
 
-fn check_counted(amount: Vnd, label: &str) -> ApiResult<()> {
+fn check_counted_cash(amount: Vnd) -> ApiResult<()> {
     if (0..=MAX_COUNTED_CASH).contains(&amount) {
         return Ok(());
     }
     Err(ApiError::invalid_input(format!(
-        "{label} phải từ 0 đến {}",
+        "Tiền mặt phải từ 0 đến {}",
         format_vnd(MAX_COUNTED_CASH)
     )))
 }
@@ -214,7 +210,6 @@ async fn hand_over(
                         name: receiver.name,
                     }),
                     counted_cash: count.cash,
-                    counted_transfer: count.transfer,
                     left_cash: count.cash,
                     note: count.note,
                 },
@@ -336,13 +331,11 @@ fn describe_closing(shift: &Shift) -> String {
         None => shift.kind.label().to_owned(),
     };
     format!(
-        "{title}: tiền mặt đếm {}, phải có {} · {}; chuyển khoản thấy {}, theo máy {} · {}; để lại két {}",
+        "{title}: tiền mặt đếm {}, phải có {} · {}; chuyển khoản theo máy {}; để lại két {}",
         format_vnd(shift.counted_cash),
         format_vnd(shift.expected_cash()),
         shift.cash_gap().describe(),
-        format_vnd(shift.counted_transfer.unwrap_or_default()),
         format_vnd(shift.computed_transfer),
-        shift.transfer_gap().describe(),
         format_vnd(shift.left_cash),
     )
 }

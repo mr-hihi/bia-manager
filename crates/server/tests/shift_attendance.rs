@@ -58,7 +58,6 @@ fn handover_body(receiver: &Member, password: &str, counted_cash: i64) -> Value 
         "receiver_password": password,
         "device_id": COUNTER_PC,
         "counted_cash": counted_cash,
-        "counted_transfer": 0,
         "note": "đổi 1tr5",
     })
 }
@@ -108,10 +107,9 @@ fn receiver_after(reply: &Value, receiver: &Member) -> Member {
     }
 }
 
-fn end_day_body(counted_cash: i64, counted_transfer: i64, left_cash: i64) -> Value {
+fn end_day_body(counted_cash: i64, left_cash: i64) -> Value {
     json!({
         "counted_cash": counted_cash,
-        "counted_transfer": counted_transfer,
         "left_cash": left_cash,
         "note": "",
     })
@@ -561,7 +559,7 @@ mod shift_cash_count {
         let (_, preview) = club
             .send(Method::GET, paths::SHIFT_PREVIEW, &binh.token, None)
             .await;
-        let shift = end_day(&club, &binh, end_day_body(HANDED_OVER + sold, 0, 0)).await;
+        let shift = end_day(&club, &binh, end_day_body(HANDED_OVER + sold, 0)).await;
         assert_eq!(
             (
                 preview["opening_cash"].as_i64(),
@@ -579,18 +577,19 @@ mod shift_cash_count {
     }
 
     #[tokio::test]
-    async fn tc_sha_16_the_transfers_seen_are_compared_with_the_machine() {
+    async fn tc_sha_16_the_shift_records_the_transfers_of_the_machine_only() {
         let club = Club::open().await;
         let an = club.hire_and_sign_in("an", "An", CASHIER_ROLE).await;
         let sold = club.sell("sess-1", clock::now(), PayMethod::Transfer).await;
-        let shift = end_day(&club, &an, end_day_body(0, sold - 10_000, 0)).await;
+        let shift = end_day(&club, &an, end_day_body(0, 0)).await;
         assert_eq!(
             (
                 shift["computed_transfer"].as_i64(),
+                &shift["counted_transfer"],
                 shift["transfer_lost"].as_i64(),
                 shift["transfer_excess"].as_i64(),
             ),
-            (Some(sold), Some(10_000), Some(0))
+            (Some(sold), &Value::Null, Some(0), Some(0))
         );
     }
 
@@ -629,13 +628,12 @@ mod shift_cash_count {
     async fn tc_sha_18_amounts_and_note_out_of_range_are_refused() {
         let club = Club::open().await;
         let an = club.hire_and_sign_in("an", "An", CASHIER_ROLE).await;
-        let mut long_note = end_day_body(0, 0, 0);
+        let mut long_note = end_day_body(0, 0);
         long_note["note"] = json!("x".repeat(301));
         let mut refusals = Vec::new();
         for body in [
-            end_day_body(-1, 0, 0),
-            end_day_body(MAX_COUNTED + 1, 0, 0),
-            end_day_body(0, -1, 0),
+            end_day_body(-1, 0),
+            end_day_body(MAX_COUNTED + 1, 0),
             long_note,
         ] {
             let (status, reply) = try_end_day(&club, &an, body).await;
@@ -643,7 +641,7 @@ mod shift_cash_count {
         }
         assert_eq!(
             refusals,
-            vec![(StatusCode::BAD_REQUEST, Some(String::from("invalid_input"))); 4]
+            vec![(StatusCode::BAD_REQUEST, Some(String::from("invalid_input"))); 3]
         );
         assert_eq!(count_shifts(&club).await, 0);
     }
@@ -817,7 +815,7 @@ mod shift_handover {
             .await;
         let (receivers, _) = club.send(Method::GET, RECEIVERS, &chi.token, None).await;
         let (handover, _) = try_handover(&club, &chi, &an, PASSWORD).await;
-        let (ended, _) = try_end_day(&club, &chi, end_day_body(0, 0, 0)).await;
+        let (ended, _) = try_end_day(&club, &chi, end_day_body(0, 0)).await;
         assert!(
             !club
                 .role_codes(WAITER_ROLE)
@@ -861,7 +859,7 @@ mod end_of_working_day {
             .filter_map(|staff| staff["name"].as_str())
             .collect();
         working.sort_unstable();
-        let shift = end_day(&club, &an, end_day_body(0, 0, 0)).await;
+        let shift = end_day(&club, &an, end_day_body(0, 0)).await;
         let an_row = club.attendance_of(&an).await[0].clone();
         let binh_row = club.attendance_of(&binh).await[0].clone();
         assert_eq!(working, ["An", "Bình"]);
@@ -888,7 +886,7 @@ mod end_of_working_day {
     async fn tc_sha_29_the_cash_left_in_the_drawer_opens_the_next_day() {
         let club = Club::open().await;
         let an = club.hire_and_sign_in("an", "An", CASHIER_ROLE).await;
-        end_day(&club, &an, end_day_body(2_000_000, 0, 500_000)).await;
+        end_day(&club, &an, end_day_body(2_000_000, 500_000)).await;
         let preview = club.get(paths::SHIFT_PREVIEW).await;
         assert_eq!(preview["opening_cash"].as_i64(), Some(500_000));
     }
@@ -897,7 +895,7 @@ mod end_of_working_day {
     async fn tc_sha_30_the_cash_left_cannot_exceed_the_cash_counted() {
         let club = Club::open().await;
         let an = club.hire_and_sign_in("an", "An", CASHIER_ROLE).await;
-        let (status, refusal) = try_end_day(&club, &an, end_day_body(500_000, 0, 500_001)).await;
+        let (status, refusal) = try_end_day(&club, &an, end_day_body(500_000, 500_001)).await;
         assert_eq!(
             (status, refusal["code"].as_str()),
             (StatusCode::BAD_REQUEST, Some("invalid_input"))
@@ -912,7 +910,7 @@ mod end_of_working_day {
         let an = club.hire_and_sign_in("an", "An", CASHIER_ROLE).await;
         club.start_table("sess-running").await;
         let preview = club.get(paths::SHIFT_PREVIEW).await;
-        end_day(&club, &an, end_day_body(0, 0, 0)).await;
+        end_day(&club, &an, end_day_body(0, 0)).await;
         assert_eq!(
             (
                 preview["open_table_count"].as_i64(),
@@ -928,7 +926,7 @@ mod end_of_working_day {
         let binh = club.hire_and_sign_in("binh", "Bình", CASHIER_ROLE).await;
         club.set_open_clock_in(&binh, hours_ago(20)).await;
         let an = club.hire_and_sign_in("an", "An", CASHIER_ROLE).await;
-        end_day(&club, &an, end_day_body(0, 0, 0)).await;
+        end_day(&club, &an, end_day_body(0, 0)).await;
         assert_eq!(statuses_of(&club, &an).await, ["left"]);
         assert_eq!(statuses_of(&club, &binh).await, ["forgotten"]);
     }
@@ -943,7 +941,7 @@ mod shift_history {
         let binh = hire_binh(&club).await;
         let an = club.hire_and_sign_in("an", "An", CASHIER_ROLE).await;
         let reply = hand_over(&club, &an, &binh).await;
-        end_day(&club, &receiver_after(&reply, &binh), end_day_body(0, 0, 0)).await;
+        end_day(&club, &receiver_after(&reply, &binh), end_day_body(0, 0)).await;
         let shifts = club.get(paths::SHIFTS).await;
         let lines: Vec<_> = shifts
             .as_array()
