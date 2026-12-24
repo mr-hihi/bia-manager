@@ -8,6 +8,7 @@ mindmap
     Attendance clock
       Automatic clock-in
       Clock page
+      Waiters at the counter
       Leave work
       Forgotten clock-out
     Shift cash

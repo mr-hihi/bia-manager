@@ -26,6 +26,7 @@ pub mod shifts;
 pub mod staff;
 pub mod system;
 pub mod tax;
+pub mod waiters;
 mod xlsx_reply;
 
 use axum::Router;
@@ -59,4 +60,5 @@ pub fn api_routes() -> Router<AppState> {
         .merge(staff::routes())
         .merge(system::routes())
         .merge(tax::routes())
+        .merge(waiters::routes())
 }

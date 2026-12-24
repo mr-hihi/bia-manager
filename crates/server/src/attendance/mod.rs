@@ -5,7 +5,7 @@ use bia_core::perm;
 use bia_core::shift::ShiftKind;
 use rusqlite::{Connection, Transaction};
 
-use crate::error::ApiResult;
+use crate::error::{ApiError, ApiResult, codes};
 use crate::store::audit::{self, AuditEntry, actions, tables};
 use crate::store::{attendance, shifts, staff};
 
@@ -43,6 +43,28 @@ impl TimeClock<'_> {
         )
     }
 
+    /// Clocks in on the staff member's own request; one who is already working keeps the row.
+    pub fn start_work(&self, staff: &Me, way_in: WayIn) -> ApiResult<AttendanceRecord> {
+        self.clock_in(staff, way_in)?;
+        attendance::find_working_of(self.tx, &staff.id, self.now)?.ok_or_else(row_not_found)
+    }
+
+    /// Clocks out on the staff member's own request, unless they answer for the cash drawer.
+    pub fn leave_work(&self, staff_id: &Id) -> ApiResult<AttendanceRecord> {
+        let record =
+            attendance::find_working_of(self.tx, staff_id, self.now)?.ok_or_else(|| {
+                ApiError::conflict(codes::NOT_WORKING, "Bạn chưa vào ca hoặc đã chấm giờ về")
+            })?;
+        if find_drawer_holder(self.tx, self.now)?.as_ref() == Some(staff_id) {
+            return Err(ApiError::conflict(
+                codes::DRAWER_HOLDER,
+                "Bạn đang giữ két, hãy giao ca hoặc kết thúc ngày làm việc",
+            ));
+        }
+        self.clock_out(&record, WayOut::Leave)?;
+        attendance::find_record(self.tx, &record.id)?.ok_or_else(row_not_found)
+    }
+
     fn record(&self, action: &'static str, row_id: &Id, description: String) -> ApiResult<()> {
         audit::record(
             self.tx,
@@ -58,14 +80,23 @@ impl TimeClock<'_> {
     }
 }
 
+fn row_not_found() -> ApiError {
+    ApiError::not_found("Không tìm thấy giờ công")
+}
+
 /// Who answers for the cash drawer: the receiver of the last handover, else the first working
-/// staff who may close a shift.
+/// staff who may close a shift. A waiter clocked in on the counter PC works in the session of the
+/// cashier, so that row alone never gives them the drawer.
 pub fn find_drawer_holder(conn: &Connection, now: UtcMs) -> ApiResult<Option<Id>> {
     let last_shift = shifts::find_last(conn)?;
     if let Some(shift) = last_shift.filter(|shift| shift.kind == ShiftKind::Handover) {
         return Ok(shift.receiver_id);
     }
-    for record in attendance::find_working(conn, now)? {
+    let working = attendance::find_working(conn, now)?;
+    for record in working
+        .into_iter()
+        .filter(|record| record.way_in != WayIn::Counter)
+    {
         let may_close_shift = staff::perm_set(conn, &record.staff_id)?
             .is_some_and(|perms| perms.has(perm::BANHANG_CHOTCA));
         if may_close_shift {

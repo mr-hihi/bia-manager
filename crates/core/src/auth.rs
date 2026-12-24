@@ -4,6 +4,8 @@ use crate::ids::Id;
 use crate::perm::PermSet;
 
 pub const MIN_PASSWORD_CHARS: usize = 6;
+/// The seeded waiter role. Roles are fixed: the app neither adds nor renames one.
+pub const WAITER_ROLE_ID: &str = "role-4";
 
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
 pub struct Me {
@@ -13,6 +15,8 @@ pub struct Me {
     pub perms: PermSet,
     #[serde(default)]
     pub is_clocked: bool,
+    #[serde(default)]
+    pub is_waiter: bool,
 }
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
@@ -55,10 +59,11 @@ mod tests {
             token: String::from("abc"),
             me: Me {
                 id: Id::from("staff-1"),
-                name: String::from("Chủ quán"),
-                role: String::from("Giám đốc"),
+                name: String::from("Chi"),
+                role: String::from("Phục vụ"),
                 perms: PermSet::default(),
                 is_clocked: true,
+                is_waiter: true,
             },
         })
         .unwrap()
@@ -85,8 +90,24 @@ mod tests {
             login_reply_json(),
             json!({
                 "token": "abc",
-                "me": { "id": "staff-1", "name": "Chủ quán", "role": "Giám đốc", "perms": [], "is_clocked": true }
+                "me": {
+                    "id": "staff-1",
+                    "name": "Chi",
+                    "role": "Phục vụ",
+                    "perms": [],
+                    "is_clocked": true,
+                    "is_waiter": true
+                }
             })
         );
+    }
+
+    #[test]
+    fn a_session_stored_by_an_older_version_is_neither_clocked_nor_a_waiter() {
+        let stored: Me = serde_json::from_value(
+            json!({ "id": "staff-1", "name": "Chi", "role": "Phục vụ", "perms": [] }),
+        )
+        .unwrap();
+        assert_eq!((stored.is_clocked, stored.is_waiter), (false, false));
     }
 }

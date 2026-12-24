@@ -6,7 +6,7 @@ use axum::routing::{get, post, put};
 use axum::{Json, Router};
 use bia_core::attendance::{
     ATTENDANCE_FILE_NAME, AttendanceCorrection, AttendanceFilter, AttendanceList, AttendanceNow,
-    AttendanceRecord, AttendanceRow, AttendanceStatus, MAX_CORRECTION_REASON_CHARS, WayIn, WayOut,
+    AttendanceRecord, AttendanceRow, AttendanceStatus, MAX_CORRECTION_REASON_CHARS, WayIn,
 };
 use bia_core::auth::Me;
 use bia_core::clock::LocalClock;
@@ -131,15 +131,13 @@ async fn post_clock_in(
             let tx = conn.transaction()?;
             let now = clock::now();
             let me = find_clocked(&tx, &actor.id)?;
-            TimeClock {
+            let working = TimeClock {
                 tx: &tx,
                 actor_id: &me.id,
                 source: &source,
                 now,
             }
-            .clock_in(&me, WayIn::Start)?;
-            let working =
-                find_or_not_found(attendance::find_working_of(&tx, &me.id, now)?, "giờ công")?;
+            .start_work(&me, WayIn::Start)?;
             tx.commit()?;
             Ok(working.to_row(&local_clock, now))
         })
@@ -160,23 +158,13 @@ async fn post_clock_out(
         .call(move |conn| {
             let tx = conn.transaction()?;
             let now = clock::now();
-            let record = attendance::find_working_of(&tx, &actor.id, now)?.ok_or_else(|| {
-                ApiError::conflict(codes::NOT_WORKING, "Bạn chưa vào ca hoặc đã chấm giờ về")
-            })?;
-            if find_drawer_holder(&tx, now)?.as_ref() == Some(&actor.id) {
-                return Err(ApiError::conflict(
-                    codes::DRAWER_HOLDER,
-                    "Bạn đang giữ két, hãy giao ca hoặc kết thúc ngày làm việc",
-                ));
-            }
-            TimeClock {
+            let left = TimeClock {
                 tx: &tx,
                 actor_id: &actor.id,
                 source: &source,
                 now,
             }
-            .clock_out(&record, WayOut::Leave)?;
-            let left = find_or_not_found(attendance::find_record(&tx, &record.id)?, "giờ công")?;
+            .leave_work(&actor.id)?;
             tx.commit()?;
             Ok(left.to_row(&local_clock, now))
         })

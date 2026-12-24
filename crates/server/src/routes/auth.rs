@@ -181,11 +181,7 @@ async fn sign_in(
 ) -> ApiResult<LoginReply> {
     let account = request.account.trim().to_owned();
     let key = LoginKey::new(&account, client_ip);
-    if state.login_limiter.is_blocked(&key, clock::now()) {
-        return Err(ApiError::too_many(
-            "Sai mật khẩu quá nhiều lần, vui lòng thử lại sau 1 phút",
-        ));
-    }
+    refuse_while_blocked(&state, &key)?;
     let Some(login) = find_verified_login(&state, &account, request.password).await? else {
         state.login_limiter.record_failure(key, clock::now());
         let description = format!("Sai tài khoản hoặc mật khẩu: {account}");
@@ -224,7 +220,43 @@ async fn find_verified_login(
     Ok(is_password_right.then_some(login))
 }
 
-pub(super) async fn record_login_failure(
+/// The password of a staff member other than the one signed in, typed on this device.
+pub(super) struct StaffPassword {
+    pub account: String,
+    pub password: String,
+    pub password_hash: String,
+    pub wrong_message: &'static str,
+    pub wrong_audit: String,
+}
+
+/// Counts wrong passwords with the ones of the login page. A wrong one answers 400: the web app
+/// drops the session of the signed-in staff member on a 401.
+pub(super) async fn check_staff_password(
+    state: &AppState,
+    check: StaffPassword,
+    client_ip: IpAddr,
+) -> ApiResult<()> {
+    let key = LoginKey::new(&check.account, client_ip);
+    refuse_while_blocked(state, &key)?;
+    if !auth::verify_password(check.password, check.password_hash).await? {
+        state.login_limiter.record_failure(key, clock::now());
+        record_login_failure(state, check.account, check.wrong_audit, client_ip).await?;
+        return Err(invalid_input(check.wrong_message));
+    }
+    state.login_limiter.clear(&key);
+    Ok(())
+}
+
+fn refuse_while_blocked(state: &AppState, key: &LoginKey) -> ApiResult<()> {
+    if state.login_limiter.is_blocked(key, clock::now()) {
+        return Err(ApiError::too_many(
+            "Sai mật khẩu quá nhiều lần, vui lòng thử lại sau 1 phút",
+        ));
+    }
+    Ok(())
+}
+
+async fn record_login_failure(
     state: &AppState,
     account: String,
     description: String,

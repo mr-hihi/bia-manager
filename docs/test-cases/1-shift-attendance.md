@@ -1,6 +1,6 @@
 # 1. Shift handover & attendance — test cases
 
-Shared data: director "Chủ quán"; cashiers "An" and "Bình" (role Thu Ngân); waiter "Chi" (role Phục vụ, with every `BANHANG` permission unticked for these cases, so Chi neither sells nor holds the drawer); manager "Dũng" (role Quản lý). Times are relative to the moment the test runs. An attendance row holds `staff_id`, `staff_name`, `day`, `clock_in_at`, `clock_out_at`, `minutes`, `way_in` (`login` / `handover` / `start`), `way_out` (`handover` / `end_day` / `leave`), `status` and `reason`. `minutes` counts from the minute of the clock-in to the minute of the leaving time, seconds left out, so it always equals the difference between the two times on the screen.
+Shared data: director "Chủ quán"; cashiers "An" and "Bình" (role Thu Ngân); waiter "Chi" (role Phục vụ, with every `BANHANG` permission unticked for these cases, so Chi neither sells nor holds the drawer); manager "Dũng" (role Quản lý). Times are relative to the moment the test runs. An attendance row holds `staff_id`, `staff_name`, `day`, `clock_in_at`, `clock_out_at`, `minutes`, `way_in` (`login` / `handover` / `start` / `counter`), `way_out` (`handover` / `end_day` / `leave`), `status` and `reason`. `minutes` counts from the minute of the clock-in to the minute of the leaving time, seconds left out, so it always equals the difference between the two times on the screen.
 
 | `status` | Label |
 |---|---|
@@ -164,6 +164,66 @@ Shared data: director "Chủ quán"; cashiers "An" and "Bình" (role Thu Ngân);
 - **Expected:**
   - Chi lands on "Chấm công", "Đang làm từ …"; An lands on "Bán hàng"
 - **Run:** manual — where the web app goes after a login
+
+## Waiters at the counter
+
+Waiters clock in and out on the counter PC, page "Phục vụ", with their own password, while the cashier stays logged in. The page needs "Chốt ca / thanh toán ca" (`BANHANG.CHOTCA`) and refuses every account of the role Phục vụ.
+
+### TC-SHA-53: The list holds the active waiters who are clocked
+- **App:** Counter PC, page "Phục vụ"
+- **Precondition:** Accounts of the role Phục vụ: Chi, clocked in 2 hours ago on a phone; Đông and Lan, not working; Khoa, locked; Mai, "Chấm công" turned off for the account. Hoa has the role Lễ tân
+- **Steps:**
+  1. As An, open "Phục vụ"
+  2. Request "Vào ca" for Khoa, for Mai and for An, each with the right password
+- **Expected:**
+  - API: `GET /api/waiters` answers Chi with `working_since` = the clock-in of 2 hours ago, then Đông and Lan with `working_since` null, in the order of the names; nobody else
+  - API: each request of step 2 answers 400 `invalid_input`, "Tài khoản này không chấm công ở mục Phục vụ"
+
+### TC-SHA-54: A waiter clocks in and out on the counter PC
+- **App:** Counter PC, page "Phục vụ"
+- **Precondition:** An is logged in; Chi has no open row
+- **Steps:**
+  1. As An, choose Chi, type Chi's password, click "Vào ca"
+  2. 5 hours later, request "Vào ca" for Chi again
+  3. Choose Chi, type Chi's password, click "Ra về"
+  4. Request "Ra về" for Chi again
+- **Expected:**
+  - API: `POST /api/waiters/{id}/clock-in` answers 200 with Chi's row "Đang làm", way in "counter" ("Mục Phục vụ"); step 2 answers 200 with the same row and the first clock-in
+  - API: `POST /api/waiters/{id}/clock-out` answers 200; Chi has exactly 1 row, "Đã về", way out "leave", 300 minutes
+  - API: step 4 answers 409 `not_working`
+  - "Nhật ký" holds 1 `CLOCK_IN` and 1 `CLOCK_OUT`, both in Chi's name; An's session still answers 200
+
+### TC-SHA-55: A wrong waiter password clocks nobody
+- **App:** Counter PC, page "Phục vụ"
+- **Precondition:** An is logged in; Chi has no open row
+- **Steps:**
+  1. As An, request "Vào ca" for Chi with a wrong password 5 times
+  2. Request "Vào ca", then "Ra về", for Chi with the right password
+- **Expected:**
+  - API: each try of step 1 answers 400 `invalid_input`, "Mật khẩu của phục vụ không đúng"
+  - API: both requests of step 2 answer 429 `too_many_requests`, for 1 minute
+  - Chi has no row; "Nhật ký" holds 5 `LOGIN_FAIL`; An is still logged in
+
+### TC-SHA-56: A waiter clocked in at the counter does not hold the drawer
+- **App:** Counter PC, page "Phục vụ"
+- **Precondition:** The role Phục vụ holds "Chốt ca / thanh toán ca"; Chi clocked in on this page 5 hours ago, An logged in after that
+- **Steps:**
+  1. As An, open "Chấm công"
+  2. On "Phục vụ", click "Ra về" for Chi
+  3. Clock Chi in again, hand the shift over to Chi, log in as An and click "Ra về" for Chi
+- **Expected:**
+  - API: step 1 answers `is_drawer_holder` true for An
+  - API: step 2 answers 200; Chi is "Đã về"
+  - API: step 3 answers 409 `drawer_holder`, since Chi received the shift; Chi stays "Đang làm"
+
+### TC-SHA-57: Who may open "Phục vụ"
+- **App:** Counter PC, then a phone
+- **Precondition:** The role Lễ tân does not hold "Chốt ca / thanh toán ca", the role Phục vụ does; Chi has no open row
+- **Steps:**
+  1. As Hoa (role Lễ tân), then as Lan (role Phục vụ), request the list, and "Vào ca" and "Ra về" for Chi with Chi's right password
+- **Expected:**
+  - API: all six answer 403 `forbidden`; the message to Lan is "Tài khoản Phục vụ không mở được mục này, hãy nhờ thu ngân mở giúp"
+  - Chi has no row
 
 ## Leave work
 

@@ -149,6 +149,7 @@ pub fn me_with(codes: &[&str], is_clocked: bool) -> Me {
         perms: PermSet::from_role(&role, &[], &[]),
         role: role.name,
         is_clocked,
+        is_waiter: false,
     }
 }
 

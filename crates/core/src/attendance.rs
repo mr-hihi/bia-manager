@@ -17,6 +17,7 @@ pub enum WayIn {
     Login,
     Handover,
     Start,
+    Counter,
 }
 
 impl WayIn {
@@ -25,6 +26,7 @@ impl WayIn {
             WayIn::Login => "Đăng nhập",
             WayIn::Handover => "Nhận ca",
             WayIn::Start => "Vào ca",
+            WayIn::Counter => "Mục Phục vụ",
         }
     }
 }
@@ -84,6 +86,19 @@ pub fn count_minutes(clock_in_at: UtcMs, clock_out_at: UtcMs) -> i64 {
 pub struct AttendanceNow {
     pub working_since: Option<UtcMs>,
     pub is_drawer_holder: bool,
+}
+
+/// A waiter who clocks in and out on the counter PC, in the session of the cashier.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+pub struct Waiter {
+    pub id: Id,
+    pub name: String,
+    pub working_since: Option<UtcMs>,
+}
+
+#[derive(Clone, Serialize, Deserialize)]
+pub struct WaiterPassword {
+    pub password: String,
 }
 
 pub fn describe_minutes(minutes: i64) -> String {
@@ -275,6 +290,17 @@ mod tests {
         ]
         .map(|record| record.to_row(&clock, now));
         assert_eq!(AttendanceList::new(rows.to_vec()).total_minutes, 310);
+    }
+
+    #[test]
+    fn a_clock_in_on_the_counter_pc_has_its_own_code_and_label() {
+        assert_eq!(
+            (
+                serde_json::to_value(WayIn::Counter).unwrap(),
+                WayIn::Counter.label()
+            ),
+            (serde_json::json!("counter"), "Mục Phục vụ")
+        );
     }
 
     #[test]

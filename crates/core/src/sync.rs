@@ -84,6 +84,9 @@ pub mod paths {
     pub const ATTENDANCE_CLOCK_IN: &str = "/api/attendance/clock-in";
     pub const ATTENDANCE_CLOCK_OUT: &str = "/api/attendance/clock-out";
     pub const ATTENDANCE_EXPORT: &str = "/api/attendance/export";
+    pub const WAITERS: &str = "/api/waiters";
+    pub const WAITER_CLOCK_IN: &str = "/api/waiters/{id}/clock-in";
+    pub const WAITER_CLOCK_OUT: &str = "/api/waiters/{id}/clock-out";
     pub const PAYROLL: &str = "/api/payroll";
     pub const PAYROLL_RATES: &str = "/api/payroll/rates";
     pub const PAYROLL_ADJUSTMENTS: &str = "/api/payroll/adjustments";

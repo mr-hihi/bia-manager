@@ -1,5 +1,5 @@
 use bia_core::attendance::working_since_limit;
-use bia_core::auth::Me;
+use bia_core::auth::{Me, WAITER_ROLE_ID};
 use bia_core::catalog::{Role, StaffBrief};
 use bia_core::clock::LocalClock;
 use bia_core::ids::Id;
@@ -241,6 +241,7 @@ fn row_to_me(row: &Row) -> rusqlite::Result<Me> {
     let is_director: bool = row.get(IS_DIRECTOR_COLUMN)?;
     Ok(Me {
         is_clocked: !is_director && perms.has(perm::NHANVIEN_CHAMCONG),
+        is_waiter: staff.role_id.as_str() == WAITER_ROLE_ID,
         id: staff.id,
         name: staff.name,
         role: row.get(ROLE_NAME_COLUMN)?,
@@ -574,6 +575,29 @@ mod tests {
         );
         assert!(perm::ALL_CODES.iter().all(|code| me.perms.has(code)));
         assert!(!me.is_clocked);
+    }
+
+    #[test]
+    fn find_me_marks_the_role_phuc_vu_as_a_waiter_and_no_other() {
+        let conn = staff_conn();
+        let is_waiter = || {
+            find_me(&conn, &Id::from(ids::CASHIER))
+                .unwrap()
+                .unwrap()
+                .is_waiter
+        };
+        let as_cashier = is_waiter();
+        conn.execute(
+            "INSERT INTO roles (id, name, is_director, codes) VALUES (?1, 'Phục vụ', 0, '[]')",
+            [WAITER_ROLE_ID],
+        )
+        .unwrap();
+        conn.execute(
+            "UPDATE staff SET role_id = ?2 WHERE id = ?1",
+            [ids::CASHIER, WAITER_ROLE_ID],
+        )
+        .unwrap();
+        assert_eq!([as_cashier, is_waiter()], [false, true]);
     }
 
     #[test]

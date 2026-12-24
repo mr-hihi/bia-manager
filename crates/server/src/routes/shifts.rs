@@ -15,11 +15,11 @@ use bia_core::staff::StaffMember;
 use bia_core::sync::paths;
 use rusqlite::{Connection, Transaction};
 
-use super::auth::{issue_session, record_login_failure};
+use super::auth::{StaffPassword, check_staff_password, issue_session};
 use super::input::trim_within;
 use crate::app::{AppState, run_to_completion};
 use crate::attendance::TimeClock;
-use crate::auth::{self, CurrentStaff, LoginKey};
+use crate::auth::{self, CurrentStaff};
 use crate::clock;
 use crate::error::{ApiError, ApiResult};
 use crate::store::audit::{self, AuditEntry, actions, tables};
@@ -265,19 +265,14 @@ async fn verify_receiver(
             Ok((receiver, login.password_hash))
         })
         .await?;
-    let key = LoginKey::new(&receiver.account, client_ip);
-    if state.login_limiter.is_blocked(&key, clock::now()) {
-        return Err(ApiError::too_many(
-            "Sai mật khẩu quá nhiều lần, vui lòng thử lại sau 1 phút",
-        ));
-    }
-    if !auth::verify_password(password, password_hash).await? {
-        state.login_limiter.record_failure(key, clock::now());
-        let description = format!("Giao ca: sai mật khẩu người nhận {}", receiver.name);
-        record_login_failure(state, receiver.account, description, client_ip).await?;
-        return Err(ApiError::invalid_input("Mật khẩu người nhận ca không đúng"));
-    }
-    state.login_limiter.clear(&key);
+    let check = StaffPassword {
+        account: receiver.account.clone(),
+        password,
+        password_hash,
+        wrong_message: "Mật khẩu người nhận ca không đúng",
+        wrong_audit: format!("Giao ca: sai mật khẩu người nhận {}", receiver.name),
+    };
+    check_staff_password(state, check, client_ip).await?;
     Ok(receiver)
 }
 

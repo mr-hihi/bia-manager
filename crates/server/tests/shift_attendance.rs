@@ -5,9 +5,9 @@ mod common;
 
 use axum::http::header::CONTENT_TYPE;
 use axum::http::{Method, StatusCode};
-use bia_core::ids::UtcMs;
+use bia_core::ids::{Id, UtcMs};
 use bia_core::ops::PayMethod;
-use bia_core::sync::paths;
+use bia_core::sync::{fill_path_id, paths};
 use bia_server::clock;
 use common::club::{
     ATTENDANCE, CASHIER_ROLE, COUNTER_PC, Club, MANAGER_ROLE, Member, PASSWORD, RECEPTIONIST_ROLE,
@@ -436,6 +436,248 @@ mod clock_page {
     #[test]
     #[ignore = "manual: where the web app goes after a login"]
     fn tc_sha_50_staff_who_do_not_sell_start_on_cham_cong() {}
+}
+
+mod waiters_at_the_counter {
+    use super::*;
+
+    const WAITER_REFUSAL: &str =
+        "Tài khoản Phục vụ không mở được mục này, hãy nhờ thu ngân mở giúp";
+
+    async fn stamp(
+        club: &Club,
+        path: &str,
+        caller: &Member,
+        waiter: &Member,
+        password: &str,
+    ) -> (StatusCode, Value) {
+        club.send(
+            Method::POST,
+            &fill_path_id(path, &Id::from(waiter.id.as_str())),
+            &caller.token,
+            Some(json!({ "password": password })),
+        )
+        .await
+    }
+
+    async fn listed(club: &Club, caller: &Member) -> Vec<(String, Option<i64>)> {
+        let (status, body) = club
+            .send(Method::GET, paths::WAITERS, &caller.token, None)
+            .await;
+        assert_eq!(status, StatusCode::OK, "the waiters answered {body}");
+        body.as_array()
+            .unwrap()
+            .iter()
+            .map(|waiter| (text(&waiter["name"]), waiter["working_since"].as_i64()))
+            .collect()
+    }
+
+    async fn edit_staff(club: &Club, member: &Member, changes: Value) {
+        let (status, body) = club
+            .as_director(
+                Method::PUT,
+                &format!("{}/{}", paths::ADMIN_STAFF, member.id),
+                Some(changes),
+            )
+            .await;
+        assert_eq!(status, StatusCode::OK, "editing the staff answered {body}");
+    }
+
+    async fn audits_of(club: &Club, member: &Member) -> Vec<(String, String)> {
+        let staff_id = member.id.clone();
+        club.state
+            .db
+            .call(move |conn| {
+                Ok(conn
+                    .prepare(
+                        "SELECT action, description FROM audit_log \
+                         WHERE actor_id = ?1 ORDER BY rowid",
+                    )?
+                    .query_map([staff_id], |row| Ok((row.get(0)?, row.get(1)?)))?
+                    .collect::<Result<Vec<_>, _>>()?)
+            })
+            .await
+            .unwrap()
+    }
+
+    #[tokio::test]
+    async fn tc_sha_53_the_list_holds_the_active_waiters_who_are_clocked() {
+        let club = Club::open().await;
+        let an = club.hire_and_sign_in("an", "An", CASHIER_ROLE).await;
+        club.hire("hoa", "Hoa", RECEPTIONIST_ROLE).await;
+        club.hire("lan", "Lan", WAITER_ROLE).await;
+        club.hire("dong", "Đông", WAITER_ROLE).await;
+        let chi = club.hire("chi", "Chi", WAITER_ROLE).await;
+        let locked = club.hire("khoa", "Khoa", WAITER_ROLE).await;
+        edit_staff(&club, &locked, json!({ "active": false })).await;
+        let not_clocked = club.hire("mai", "Mai", WAITER_ROLE).await;
+        edit_staff(&club, &not_clocked, json!({ "denied": [CLOCK_IN_AND_OUT] })).await;
+        let clock_in_at = hours_ago(2);
+        club.sign_in(&chi, STAFF_PHONE).await;
+        club.set_open_clock_in(&chi, clock_in_at).await;
+        assert_eq!(
+            listed(&club, &an).await,
+            [
+                (String::from("Chi"), Some(clock_in_at.0)),
+                (String::from("Đông"), None),
+                (String::from("Lan"), None),
+            ]
+        );
+        for refused in [&locked, &not_clocked, &an] {
+            let (status, refusal) =
+                stamp(&club, paths::WAITER_CLOCK_IN, &an, refused, PASSWORD).await;
+            assert_eq!(
+                (status, refusal["message"].as_str()),
+                (
+                    StatusCode::BAD_REQUEST,
+                    Some("Tài khoản này không chấm công ở mục Phục vụ")
+                )
+            );
+        }
+    }
+
+    #[tokio::test]
+    async fn tc_sha_54_a_waiter_clocks_in_and_out_on_the_counter_pc() {
+        let club = Club::open().await;
+        let chi = hire_chi(&club).await;
+        let an = club.hire_and_sign_in("an", "An", CASHIER_ROLE).await;
+        let (came, arrival) = stamp(&club, paths::WAITER_CLOCK_IN, &an, &chi, PASSWORD).await;
+        let first_clock_in = hours_ago(5);
+        club.set_open_clock_in(&chi, first_clock_in).await;
+        let (again, kept) = stamp(&club, paths::WAITER_CLOCK_IN, &an, &chi, PASSWORD).await;
+        let (left, leaving) = stamp(&club, paths::WAITER_CLOCK_OUT, &an, &chi, PASSWORD).await;
+        let (left_again, refusal) =
+            stamp(&club, paths::WAITER_CLOCK_OUT, &an, &chi, PASSWORD).await;
+        assert_eq!(
+            [came, again, left, left_again],
+            [
+                StatusCode::OK,
+                StatusCode::OK,
+                StatusCode::OK,
+                StatusCode::CONFLICT
+            ]
+        );
+        assert_eq!(refusal["code"], "not_working");
+        assert_eq!(
+            (&arrival["way_in"], &arrival["status"]),
+            (&json!("counter"), &json!("working"))
+        );
+        assert_eq!(kept["clock_in_at"].as_i64(), Some(first_clock_in.0));
+        assert_eq!(
+            (
+                &leaving["way_in"],
+                &leaving["way_out"],
+                &leaving["status"],
+                &leaving["minutes"]
+            ),
+            (
+                &json!("counter"),
+                &json!("leave"),
+                &json!("left"),
+                &json!(300)
+            )
+        );
+        assert_eq!(club.attendance_of(&chi).await, [leaving]);
+        assert_eq!(
+            audits_of(&club, &chi).await,
+            [
+                ("CLOCK_IN", "Chấm giờ vào Chi · Mục Phục vụ"),
+                ("CLOCK_OUT", "Chấm giờ về Chi · Ra về"),
+            ]
+            .map(|(action, description)| (action.to_owned(), description.to_owned()))
+        );
+        assert_eq!(club.session_status(&an).await, StatusCode::OK);
+    }
+
+    #[tokio::test]
+    async fn tc_sha_55_a_wrong_waiter_password_clocks_nobody_and_five_block_for_1_minute() {
+        let club = Club::open().await;
+        let chi = hire_chi(&club).await;
+        let an = club.hire_and_sign_in("an", "An", CASHIER_ROLE).await;
+        for _ in 0..5 {
+            let (status, refusal) =
+                stamp(&club, paths::WAITER_CLOCK_IN, &an, &chi, "saimatkhau").await;
+            assert_eq!(
+                (
+                    status,
+                    refusal["code"].as_str(),
+                    refusal["message"].as_str()
+                ),
+                (
+                    StatusCode::BAD_REQUEST,
+                    Some("invalid_input"),
+                    Some("Mật khẩu của phục vụ không đúng")
+                )
+            );
+        }
+        for path in [paths::WAITER_CLOCK_IN, paths::WAITER_CLOCK_OUT] {
+            let (status, refusal) = stamp(&club, path, &an, &chi, PASSWORD).await;
+            assert_eq!(
+                (status, refusal["code"].as_str()),
+                (StatusCode::TOO_MANY_REQUESTS, Some("too_many_requests"))
+            );
+        }
+        assert_eq!(statuses_of(&club, &chi).await, Vec::<String>::new());
+        assert_eq!(club.count_audits("LOGIN_FAIL").await, 5);
+        assert_eq!(club.session_status(&an).await, StatusCode::OK);
+    }
+
+    #[tokio::test]
+    async fn tc_sha_56_a_waiter_clocked_in_at_the_counter_does_not_hold_the_drawer() {
+        let club = Club::open().await;
+        let chi = club.hire("chi", "Chi", WAITER_ROLE).await;
+        let an = club.hire_and_sign_in("an", "An", CASHIER_ROLE).await;
+        stamp(&club, paths::WAITER_CLOCK_IN, &an, &chi, PASSWORD).await;
+        club.set_open_clock_in(&chi, hours_ago(5)).await;
+        let (_, clock_of_an) = club.send(Method::GET, CLOCK_NOW, &an.token, None).await;
+        let (left, _) = stamp(&club, paths::WAITER_CLOCK_OUT, &an, &chi, PASSWORD).await;
+        assert_eq!(clock_of_an["is_drawer_holder"], true);
+        assert_eq!(left, StatusCode::OK);
+
+        stamp(&club, paths::WAITER_CLOCK_IN, &an, &chi, PASSWORD).await;
+        hand_over(&club, &an, &chi).await;
+        let an = club.sign_in(&an, COUNTER_PC).await;
+        let (refused, refusal) = stamp(&club, paths::WAITER_CLOCK_OUT, &an, &chi, PASSWORD).await;
+        assert_eq!(
+            (refused, refusal["code"].as_str()),
+            (StatusCode::CONFLICT, Some("drawer_holder"))
+        );
+        assert_eq!(statuses_of(&club, &chi).await, ["left", "working"]);
+    }
+
+    #[tokio::test]
+    async fn tc_sha_57_the_waiter_desk_is_for_the_staff_at_the_counter() {
+        let club = Club::open().await;
+        club.revoke(RECEPTIONIST_ROLE, MANAGE_SHIFT).await;
+        let chi = club.hire("chi", "Chi", WAITER_ROLE).await;
+        let hoa = club.hire_and_sign_in("hoa", "Hoa", RECEPTIONIST_ROLE).await;
+        let lan = club.hire_and_sign_in("lan", "Lan", WAITER_ROLE).await;
+        for (caller, message) in [
+            (
+                &hoa,
+                "Bạn không có quyền thực hiện thao tác này (BANHANG.CHOTCA)",
+            ),
+            (&lan, WAITER_REFUSAL),
+        ] {
+            let replies = [
+                club.send(Method::GET, paths::WAITERS, &caller.token, None)
+                    .await,
+                stamp(&club, paths::WAITER_CLOCK_IN, caller, &chi, PASSWORD).await,
+                stamp(&club, paths::WAITER_CLOCK_OUT, caller, &chi, PASSWORD).await,
+            ];
+            for (status, refusal) in replies {
+                assert_eq!(
+                    (
+                        status,
+                        refusal["code"].as_str(),
+                        refusal["message"].as_str()
+                    ),
+                    (StatusCode::FORBIDDEN, Some("forbidden"), Some(message))
+                );
+            }
+        }
+        assert_eq!(statuses_of(&club, &chi).await, Vec::<String>::new());
+    }
 }
 
 mod leave_work {
