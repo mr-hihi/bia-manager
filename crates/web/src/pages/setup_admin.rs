@@ -1,4 +1,4 @@
-use bia_core::auth::{LoginReply, MIN_PASSWORD_CHARS, SetupRequest};
+use bia_core::auth::{LoginReply, SetupRequest};
 use bia_core::sync::paths;
 use leptos::ev::SubmitEvent;
 use leptos::prelude::*;
@@ -8,7 +8,7 @@ use crate::api::{use_api, use_auth};
 use crate::app::routes;
 use crate::components::admin_form::require_name;
 use crate::pages::staff::check_password;
-use crate::ui::{Field, ToastKind, use_toast};
+use crate::ui::{Field, PasswordInput, ToastKind, use_toast};
 
 const PASSWORD_MISMATCH: &str = "Hai lần nhập mật khẩu không khớp";
 
@@ -82,30 +82,16 @@ pub fn SetupAdminPage() -> impl IntoView {
                 <h1 class="auth-title">"Tạo tài khoản giám đốc"</h1>
                 <p class="auth-hint">"Lần đầu dùng: tạo tài khoản giám đốc để quản lý quán."</p>
                 <Field label="Họ tên">
-                    <input type="text" name="name" autocomplete="name" required bind:value=name />
+                    <input type="text" name="name" autocomplete="off" required bind:value=name />
                 </Field>
                 <Field label="Tài khoản">
-                    <input type="text" name="account" autocomplete="username" required bind:value=account />
+                    <input type="text" name="account" autocomplete="off" required bind:value=account />
                 </Field>
                 <Field label="Mật khẩu">
-                    <input
-                        type="password"
-                        name="password"
-                        autocomplete="new-password"
-                        required
-                        minlength=MIN_PASSWORD_CHARS
-                        bind:value=password
-                    />
+                    <PasswordInput value=password name="password" />
                 </Field>
                 <Field label="Nhập lại mật khẩu">
-                    <input
-                        type="password"
-                        name="password_again"
-                        autocomplete="new-password"
-                        required
-                        minlength=MIN_PASSWORD_CHARS
-                        bind:value=password_again
-                    />
+                    <PasswordInput value=password_again name="password_again" />
                 </Field>
                 {move || {
                     error_message
@@ -129,6 +115,8 @@ pub fn SetupAdminPage() -> impl IntoView {
 
 #[cfg(test)]
 mod tests {
+    use bia_core::auth::MIN_PASSWORD_CHARS;
+
     use super::*;
 
     fn filled_form(password_again: &str) -> SetupForm {

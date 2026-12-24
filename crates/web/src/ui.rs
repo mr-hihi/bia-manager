@@ -5,10 +5,14 @@ use bia_core::ids::Id;
 use bia_core::money::{MONEY_UNIT, Vnd, format_vnd};
 use leptos::ev;
 use leptos::prelude::*;
+use leptos::wasm_bindgen::JsCast;
+use web_sys::{Element, KeyboardEvent};
 
 use crate::api::use_auth;
 
 const ESCAPE_KEY: &str = "Escape";
+const ENTER_KEY: &str = "Enter";
+const MULTI_LINE_TAG: &str = "TEXTAREA";
 const TOAST_DURATION_MS: u64 = 4_000;
 pub const ALL_CHIP_KEY: &str = "";
 const ALL_CHIP_LABEL: &str = "Tất cả";
@@ -68,6 +72,27 @@ pub fn close_on_escape(open: RwSignal<bool>) {
         listener.remove();
         DIALOGS.with_borrow_mut(|dialogs| dialogs.mark_closed(id));
     });
+}
+
+fn is_enter_blocked(key: &str, target_tag: &str) -> bool {
+    key == ENTER_KEY && target_tag != MULTI_LINE_TAG
+}
+
+fn read_target_tag(event: &KeyboardEvent) -> String {
+    event
+        .target()
+        .and_then(|target| target.dyn_into::<Element>().ok())
+        .map(|element| element.tag_name())
+        .unwrap_or_default()
+}
+
+pub fn block_enter_key() {
+    let listener = window_event_listener(ev::keydown, |event| {
+        if !event.is_composing() && is_enter_blocked(&event.key(), &read_target_tag(&event)) {
+            event.prevent_default();
+        }
+    });
+    on_cleanup(move || listener.remove());
 }
 
 #[component]
@@ -572,6 +597,23 @@ mod tests {
     }
 
     #[test]
+    fn enter_is_blocked_everywhere_but_in_a_multi_line_field() {
+        assert_eq!(
+            ["INPUT", "BUTTON", "A", "SELECT", "BODY", "TEXTAREA"]
+                .map(|target_tag| is_enter_blocked("Enter", target_tag)),
+            [true, true, true, true, true, false]
+        );
+    }
+
+    #[test]
+    fn every_other_key_keeps_working() {
+        assert_eq!(
+            ["Escape", " ", "Tab", "a"].map(|key| is_enter_blocked(key, "BUTTON")),
+            [false; 4]
+        );
+    }
+
+    #[test]
     fn count_chips_start_with_all_and_count_each_group_in_order() {
         assert_eq!(
             chips_over(&items_in(&["g-2", "g-1", "g-2"])),
@@ -645,15 +687,40 @@ mod tests {
         }
     }
 
-    #[test]
-    fn every_form_turns_off_the_browser_validation_so_the_app_words_its_own_problems() {
-        let form_tag_start = ["<", "form"].concat();
+    fn read_app_sources() -> Vec<(String, String)> {
         let mut sources = Vec::new();
         collect_sources(
             &std::path::Path::new(env!("CARGO_MANIFEST_DIR")).join("src"),
             &mut sources,
         );
-        let forms_without_novalidate: Vec<String> = sources
+        sources
+    }
+
+    #[test]
+    fn no_page_declares_a_field_the_browser_would_keep_as_a_login() {
+        let markers = [
+            ["type=", "\"password\""],
+            ["autocomplete=", "\"username\""],
+            ["autocomplete=", "\"current-password\""],
+            ["autocomplete=", "\"new-password\""],
+        ]
+        .map(|parts| parts.concat());
+        let saved_fields: Vec<(String, &str)> = read_app_sources()
+            .into_iter()
+            .flat_map(|(path, text)| {
+                markers
+                    .iter()
+                    .filter(move |marker| text.contains(marker.as_str()))
+                    .map(move |marker| (path.clone(), marker.as_str()))
+            })
+            .collect();
+        assert_eq!(saved_fields, Vec::<(String, &str)>::new());
+    }
+
+    #[test]
+    fn every_form_turns_off_the_browser_validation_so_the_app_words_its_own_problems() {
+        let form_tag_start = ["<", "form"].concat();
+        let forms_without_novalidate: Vec<String> = read_app_sources()
             .iter()
             .flat_map(|(path, text)| {
                 text.match_indices(&form_tag_start)

@@ -19,7 +19,7 @@ use crate::components::load_state::{
 use crate::components::period_filter::{PeriodChoice, PeriodFilter, PeriodInput};
 use crate::sync::{load_or_create_device_id, use_sync};
 use crate::ui::{
-    ChoiceSelect, Field, Money, RequirePerm, Sheet, ToastKind, build_choice_options,
+    ChoiceSelect, Field, Money, PasswordInput, RequirePerm, Sheet, ToastKind, build_choice_options,
     pick_chosen_id, render_table, use_toast,
 };
 
@@ -387,11 +387,10 @@ fn HandoverForm(
             </Field>
             <Field label="Mật khẩu người nhận ca">
                 <span class="password-field">
-                    <input
-                        type=move || if is_password_shown.get() { "text" } else { "password" }
+                    <PasswordInput
+                        value=password
                         name="receiver_password"
-                        autocomplete="off"
-                        bind:value=password
+                        is_shown=is_password_shown
                     />
                     <button
                         type="button"

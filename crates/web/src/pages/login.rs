@@ -6,7 +6,7 @@ use leptos::task::spawn_local;
 
 use crate::api::{use_api, use_auth};
 use crate::sync::load_or_create_device_id;
-use crate::ui::{Field, ToastKind, use_toast};
+use crate::ui::{Field, PasswordInput, ToastKind, use_toast};
 
 const CREDENTIALS_MISSING: &str = "Vui lòng nhập tài khoản và mật khẩu";
 
@@ -59,16 +59,10 @@ pub fn LoginPage() -> impl IntoView {
             <form class="card auth-card" novalidate on:submit=submit>
                 <h1 class="auth-title">"Đăng nhập"</h1>
                 <Field label="Tài khoản">
-                    <input type="text" name="account" autocomplete="username" required bind:value=account />
+                    <input type="text" name="account" autocomplete="off" required bind:value=account />
                 </Field>
                 <Field label="Mật khẩu">
-                    <input
-                        type="password"
-                        name="password"
-                        autocomplete="current-password"
-                        required
-                        bind:value=password
-                    />
+                    <PasswordInput value=password name="password" />
                 </Field>
                 {move || {
                     error_message

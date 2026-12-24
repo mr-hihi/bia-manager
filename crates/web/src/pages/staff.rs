@@ -12,7 +12,9 @@ use crate::api::{use_api, use_auth};
 use crate::components::role_select::RoleSelect;
 use crate::shell::{Banner, BannerKind};
 use crate::sync::use_sync;
-use crate::ui::{ConfirmDialog, DataTable, Field, RequirePerm, Sheet, ToastKind, use_toast};
+use crate::ui::{
+    ConfirmDialog, DataTable, Field, PasswordInput, RequirePerm, Sheet, ToastKind, use_toast,
+};
 
 const STAFF_HEADERS: [&str; 5] = ["Họ tên", "Tài khoản", "Vai trò", "Trạng thái", "Thao tác"];
 const NAME_MISSING: &str = "Vui lòng nhập họ tên";
@@ -319,13 +321,7 @@ fn CreateStaffForm(open: RwSignal<bool>, on_saved: Callback<()>) -> impl IntoVie
                 <input type="text" name="account" autocomplete="off" required bind:value=account />
             </Field>
             <Field label="Mật khẩu">
-                <input
-                    type="password"
-                    name="password"
-                    autocomplete="new-password"
-                    required
-                    bind:value=password
-                />
+                <PasswordInput value=password name="password" />
             </Field>
             <Field label="Vai trò">
                 <RoleSelect selected=role_id />
@@ -483,13 +479,7 @@ fn PasswordForm(dialogs: StaffDialogs) -> impl IntoView {
                 }}
             </p>
             <Field label="Mật khẩu mới">
-                <input
-                    type="password"
-                    name="new_password"
-                    autocomplete="new-password"
-                    required
-                    bind:value=password
-                />
+                <PasswordInput value=password name="new_password" />
             </Field>
             {move || {
                 error_message

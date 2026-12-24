@@ -582,21 +582,18 @@ button {
 }
 
 .table-card-open {
+  display: block;
   min-width: 0;
-  padding: 0;
   overflow: hidden;
-  border: none;
-  background: none;
   color: inherit;
   font-size: 18px;
   font-weight: 700;
-  text-align: left;
+  text-decoration: none;
   text-overflow: ellipsis;
   white-space: nowrap;
-  cursor: pointer;
 }
 
-/* The name button covers the card, so a press beside the other buttons opens the table. */
+/* The name link covers the card, so a press beside the buttons opens the detail page. */
 .table-card-open::after {
   position: absolute;
   inset: 0;

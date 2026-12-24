@@ -219,6 +219,10 @@ mod table_cards {
     #[test]
     #[ignore = "manual: layout of the page"]
     fn tc_sal_04_cards_on_a_phone() {}
+
+    #[test]
+    #[ignore = "manual: layout of the page"]
+    fn tc_sal_42_the_empty_area_of_a_card_opens_the_detail_page() {}
 }
 
 mod status_filter {

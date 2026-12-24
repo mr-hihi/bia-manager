@@ -137,7 +137,7 @@ fn SalesFloor() -> impl IntoView {
             open_table.set(None);
         }
     });
-    let show_table = Callback::new(move |table_id: Id| open_table.set(Some(table_id)));
+    let show_order_panel = Callback::new(move |table_id: Id| open_table.set(Some(table_id)));
     view! {
         <section class="sales-page">
             <header class="page-header">
@@ -175,7 +175,7 @@ fn SalesFloor() -> impl IntoView {
                                     open_table.with(|open| open.as_ref() == Some(&outlined_id))
                                 })
                                 power
-                                on_open=show_table
+                                on_order=show_order_panel
                             />
                         }
                     }

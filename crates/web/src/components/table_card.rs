@@ -5,6 +5,7 @@ use bia_core::money::Vnd;
 use bia_core::state::{Session, SessionStatus};
 use leptos::prelude::*;
 
+use crate::app::routes;
 use crate::components::icons::{Icon, IconKind};
 use crate::components::table_power::{PowerAction, TablePower, build_card_power};
 use crate::components::table_sessions::list_table_sessions;
@@ -109,11 +110,12 @@ pub fn TableCard(
     picked_count: Signal<i32>,
     is_selected: Signal<bool>,
     power: TablePower,
-    on_open: Callback<Id>,
+    on_order: Callback<Id>,
 ) -> impl IntoView {
     let sync = use_sync();
+    let detail_path = routes::build_table_detail_path(&table.id);
+    let detail_label = format!("Chi tiết {}", table.name);
     let table_id = StoredValue::new(table.id);
-    let open_label = format!("Chọn món cho {}", table.name);
     let sessions = Memo::new(move |_| {
         table_id.with_value(|table_id| sync.view.with(|view| list_table_sessions(view, table_id)))
     });
@@ -130,21 +132,15 @@ pub fn TableCard(
         table_id
             .with_value(|table_id| sessions.with(|sessions| build_card_power(table_id, sessions)))
     });
-    let open_panel = move |_| on_open.run(table_id.get_value());
     view! {
         <article
             class=move || format!("table-card {}", state.get().class_name())
             class:is-selected=is_selected
         >
             <div class="table-card-head">
-                <button
-                    type="button"
-                    class="table-card-open"
-                    aria-label=open_label
-                    on:click=open_panel
-                >
+                <a class="table-card-open" href=detail_path aria-label=detail_label>
                     {table.name}
-                </button>
+                </a>
                 <span class="table-card-state">{move || state.get().label()}</span>
             </div>
             <div class="table-card-tags">
@@ -209,7 +205,7 @@ pub fn TableCard(
                     class="table-card-button open-order"
                     aria-label="Giỏ hàng"
                     title="Giỏ hàng"
-                    on:click=open_panel
+                    on:click=move |_| on_order.run(table_id.get_value())
                 >
                     <Icon kind=IconKind::Cart />
                 </button>

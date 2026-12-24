@@ -55,7 +55,7 @@ use crate::pages::tax_groups::TaxGroupsPage;
 use crate::pages::tax_settings::TaxSettingsPage;
 use crate::shell::{Shell, provide_shell_layout};
 use crate::sync::SyncEngine;
-use crate::ui::provide_toast;
+use crate::ui::{block_enter_key, provide_toast};
 
 pub mod routes {
     use bia_core::ids::Id;
@@ -115,6 +115,7 @@ pub mod routes {
 
 #[component]
 pub fn App() -> impl IntoView {
+    block_enter_key();
     provide_auth();
     provide_toast();
     AppUpdate::provide();

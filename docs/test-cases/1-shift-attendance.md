@@ -104,6 +104,19 @@ Shared data: director "Chủ quán"; cashiers "An" and "Bình" (role Thu Ngân);
 - **Expected:**
   - API: all four are accepted; any other permission the manager does not hold still blocks the same actions
 
+### TC-SHA-52: The browser neither keeps nor fills the login
+- **App:** Counter PC, pages "Đăng nhập", "Tài khoản" and "Giao ca"
+- **Precondition:** The browser holds no saved password of the app
+- **Steps:**
+  1. Log in as An, log out, then open the app again
+  2. Log in as An, close the app and open it again on the same day
+  3. Look at the password fields of "Tài khoản" and "Giao ca"
+- **Expected:**
+  - The browser does not offer to save the password; after step 1 "Tài khoản" and "Mật khẩu" of "Đăng nhập" are empty
+  - After step 2 the app still works as An, with no new login
+  - Every password field is declared as a one-time code and every login name as not to be filled; none is declared as a user name or a password to save
+- **Run:** manual — password manager of the browser
+
 ## Clock page
 
 ### TC-SHA-46: The page shows since when the staff member is working
@@ -326,6 +339,17 @@ Shared data: director "Chủ quán"; cashiers "An" and "Bình" (role Thu Ngân);
   - Selling works; each of the four of step 1 shows "Cần máy tính ở quầy đang bật" and changes nothing
   - After step 2 "Chấm công" and "Giao ca" show their buttons again by themselves
 - **Run:** manual — needs a phone and a stopped server
+
+### TC-SHA-51: Enter does nothing
+- **App:** Counter PC, page "Giao ca"
+- **Precondition:** An is "Đang làm"; every field of the handover form is filled with accepted values
+- **Steps:**
+  1. Press Enter in "Mật khẩu người nhận ca", then move to the button "Giao ca" with Tab and press Enter
+  2. Click "Giao ca"
+- **Expected:**
+  - After step 1 no shift is recorded, no message shows and the fields keep their values
+  - Step 2 records the shift
+- **Run:** manual — keyboard of the page
 
 ## End of working day
 

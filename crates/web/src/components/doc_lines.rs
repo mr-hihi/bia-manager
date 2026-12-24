@@ -10,7 +10,6 @@ use crate::components::admin_form::parse_whole_vnd;
 use crate::sync::use_sync;
 use crate::ui::{DataTable, Field, Money};
 
-const ENTER_KEY: &str = "Enter";
 const MAX_SEARCH_RESULTS: usize = 8;
 const MAX_UNIT_CHARS: usize = 20;
 const PRICE_LABEL: &str = "Giá";
@@ -77,15 +76,6 @@ pub fn DocLinesEditor(lines: RwSignal<Vec<DocLineInput>>, with_price: bool) -> i
         lines.update(|lines| add_product_line(lines, &product, with_price));
         query.set(String::new());
     });
-    let add_first_on_enter = move |event: leptos::ev::KeyboardEvent| {
-        if event.key() != ENTER_KEY {
-            return;
-        }
-        event.prevent_default();
-        if let Some(product) = matches.with(|found| found.first().cloned()) {
-            add.run(product);
-        }
-    };
     let line_count = Memo::new(move |_| lines.with(Vec::len));
     let has_lines = Memo::new(move |_| line_count.get() > 0);
     let total = Signal::derive(move || lines.with(|lines| calculate_lines_total(lines)));
@@ -103,7 +93,6 @@ pub fn DocLinesEditor(lines: RwSignal<Vec<DocLineInput>>, with_price: bool) -> i
                     autocomplete="off"
                     placeholder="Gõ tên món để tìm"
                     bind:value=query
-                    on:keydown=add_first_on_enter
                 />
             </Field>
             <ul class="doc-search-results">

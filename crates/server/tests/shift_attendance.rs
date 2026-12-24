@@ -357,6 +357,10 @@ mod automatic_clock_in {
             ]
         );
     }
+
+    #[test]
+    #[ignore = "manual: password manager of the browser"]
+    fn tc_sha_52_the_browser_neither_keeps_nor_fills_the_login() {}
 }
 
 mod clock_page {
@@ -833,6 +837,10 @@ mod shift_handover {
     #[test]
     #[ignore = "manual: needs a phone and a stopped server"]
     fn tc_sha_27_no_handover_while_the_counter_pc_is_off() {}
+
+    #[test]
+    #[ignore = "manual: keyboard of the page"]
+    fn tc_sha_51_enter_does_nothing() {}
 }
 
 mod end_of_working_day {

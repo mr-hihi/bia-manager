@@ -50,6 +50,18 @@ A sale is an operation sent to `POST /api/sync/push`; its answer gives each oper
   - The cards stand in 2 columns without scrolling sideways; each shows "Tạm tính" only, and only the buttons in use
 - **Run:** manual — layout of the page
 
+### TC-SAL-42: The empty area of a card opens the detail page
+- **App:** Counter PC, then a phone, page "Bán hàng"
+- **Precondition:** 1 table in each of the four states
+- **Steps:**
+  1. Press each card beside its buttons: on the name, the played time and the empty area
+  2. Open the panel of a table with "Giỏ hàng", then press the card of another table beside its buttons
+  3. Press "Bật", "Tạm dừng" and "Tắt" on a card
+- **Expected:**
+  - Every press of steps 1 and 2 opens the detail page of the table that was pressed, not the panel
+  - Step 3 changes the state of the table and the page stays on "Bán hàng"
+- **Run:** manual — layout of the page
+
 ## Status filter
 
 ### TC-SAL-05: Filter the tables by state
@@ -142,11 +154,11 @@ A sale is an operation sent to `POST /api/sync/push`; its answer gives each oper
 - **Precondition:** Bàn 1 is running and has ordered 2 Nước tăng lực and 1 Bánh quy
 - **Steps:**
   1. Open "Bán hàng"
-  2. Press the card of Bàn 1 beside its buttons; close the panel; press its "Giỏ hàng"
+  2. Press "Giỏ hàng" on the card of Bàn 1
   3. Press "Chi tiết & thanh toán"
 - **Expected:**
   - After step 1 no panel shows
-  - Both ways of step 2 open the panel on the right, headed "Bàn 1", with its state, played time, amount and "Đã gọi: Nước tăng lực ×2, Bánh quy ×1"
+  - Step 2 opens the panel on the right, headed "Bàn 1", with its state, played time, amount and "Đã gọi: Nước tăng lực ×2, Bánh quy ×1"
   - Step 3 opens the detail page of Bàn 1
 - **Run:** manual — layout of the page
 
@@ -206,7 +218,7 @@ A sale is an operation sent to `POST /api/sync/push`; its answer gives each oper
 - **App:** Counter PC, page "Bán hàng"
 - **Precondition:** The panel of Bàn 1 is open; Bàn 2 is running
 - **Steps:**
-  1. Press the card of Bàn 2 on the left
+  1. Press "Giỏ hàng" on the card of Bàn 2
 - **Expected:**
   - The panel stays open and is headed "Bàn 2" with the data of Bàn 2; the outline moves to Bàn 2; the search and the product group stay as they were
 - **Run:** manual — layout of the page
