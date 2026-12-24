@@ -177,6 +177,12 @@ fn number_in<'a>(sheet: &'a str, cell: &str) -> &'a str {
         .unwrap()
 }
 
+mod figure_cards {
+    #[test]
+    #[ignore = "manual: layout of the page"]
+    fn tc_rev_06_the_cards_of_the_period() {}
+}
+
 mod daily_table {
     use super::*;
 
@@ -268,6 +274,10 @@ mod daily_table {
             [40_000, 80_000]
         );
     }
+
+    #[test]
+    #[ignore = "manual: layout of the page"]
+    fn tc_rev_07_the_daily_table_and_its_export_button() {}
 }
 
 mod revenue_excel_export {

@@ -270,7 +270,16 @@ pub fn BarChart(
     #[prop(into)] rows: Signal<Vec<BarRow>>,
     series: &'static [Series],
     #[prop(default = "Ngày")] row_title: &'static str,
+    #[prop(default = true)] has_table: bool,
 ) -> impl IntoView {
+    let table = has_table.then(|| {
+        view! {
+            <details class="bar-chart-table">
+                <summary>"Xem bảng số liệu"</summary>
+                {move || rows.with(|rows| render_data_table(rows, series, row_title))}
+            </details>
+        }
+    });
     let legend = series
         .iter()
         .map(|entry| {
@@ -288,10 +297,7 @@ pub fn BarChart(
             <ul class="legend" aria-label="Chú thích">
                 {legend}
             </ul>
-            <details class="bar-chart-table">
-                <summary>"Xem bảng số liệu"</summary>
-                {move || rows.with(|rows| render_data_table(rows, series, row_title))}
-            </details>
+            {table}
         </figure>
     }
 }

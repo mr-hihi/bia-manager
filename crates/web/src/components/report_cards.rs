@@ -22,7 +22,7 @@ pub const PRODUCT_HEADERS: [&str; 3] = ["Tên món", "Số lượng", "Thành ti
 pub const PROMOTION_HEADERS: [&str; 3] = ["Khuyến mãi", "Số hóa đơn", "Tổng giảm"];
 pub const CATEGORY_HEADERS: [&str; 3] = ["Danh mục", "Số lượng", "Thành tiền"];
 pub const TABLE_TYPE_HEADERS: [&str; 3] = ["Loại bàn", "Số hóa đơn", "Tiền giờ"];
-const ROUNDING_HINT: &str = "Tổng tiền làm tròn đến nghìn sau khi cộng phí DV, VAT";
+const RECEIVED_HINT: &str = "Chưa trừ Mua đồ";
 const NO_ROWS_TEXT: &str = "Chưa có số liệu";
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
@@ -133,7 +133,6 @@ pub fn build_money_cards(
     };
     vec![
         money("Doanh thu", current.gross, previous.gross),
-        money("Thực nhận", current.received, previous.received),
         money("Tiền giờ", current.game, previous.game),
         money("Tiền đồ", current.product, previous.product),
         money("Giảm giờ", current.discount_game, previous.discount_game),
@@ -142,7 +141,8 @@ pub fn build_money_cards(
             current.discount_product,
             previous.discount_product,
         ),
-        money("Làm tròn", current.rounding, previous.rounding).with_hint(ROUNDING_HINT),
+        money("Mua đồ", current.purchases, previous.purchases),
+        money("Thực nhận", current.received, previous.received).with_hint(RECEIVED_HINT),
     ]
 }
 
@@ -153,18 +153,6 @@ pub fn build_bill_count_card(current: &Totals, previous: &Totals, since: &'stati
         Comparison {
             current: current.bill_count,
             previous: previous.bill_count,
-            since,
-        },
-    )
-}
-
-pub fn build_purchases_card(current: &Totals, previous: &Totals, since: &'static str) -> CardSpec {
-    CardSpec::compared(
-        "Mua đồ",
-        format_money(current.purchases),
-        Comparison {
-            current: current.purchases,
-            previous: previous.purchases,
             since,
         },
     )
@@ -350,7 +338,7 @@ mod tests {
             product: gross / 2,
             received: gross - 5_000,
             discount_game: 5_000,
-            rounding: -1_000,
+            purchases: 30_000,
             bill_count,
             ..Totals::default()
         }
@@ -370,12 +358,12 @@ mod tests {
                 .collect::<Vec<_>>(),
             vec![
                 ("Doanh thu", "150.000 đ"),
-                ("Thực nhận", "145.000 đ"),
                 ("Tiền giờ", "75.000 đ"),
                 ("Tiền đồ", "75.000 đ"),
                 ("Giảm giờ", "5.000 đ"),
                 ("Giảm đồ", "0 đ"),
-                ("Làm tròn", "-1.000 đ"),
+                ("Mua đồ", "30.000 đ"),
+                ("Thực nhận", "145.000 đ"),
             ]
         );
         assert_eq!(
@@ -385,14 +373,14 @@ mod tests {
     }
 
     #[test]
-    fn only_the_rounding_card_carries_a_hint() {
+    fn only_the_received_card_carries_a_hint() {
         let cards = build_money_cards(&totals_of(1, 1), &totals_of(1, 1), SINCE_PREVIOUS_PERIOD);
         assert_eq!(
             cards
                 .iter()
-                .filter_map(|card| card.hint)
+                .filter_map(|card| card.hint.map(|hint| (card.label, hint)))
                 .collect::<Vec<_>>(),
-            vec!["Tổng tiền làm tròn đến nghìn sau khi cộng phí DV, VAT"]
+            vec![("Thực nhận", "Chưa trừ Mua đồ")]
         );
     }
 

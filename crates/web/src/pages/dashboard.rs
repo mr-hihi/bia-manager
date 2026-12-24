@@ -16,7 +16,7 @@ use crate::components::load_state::{OnlineOnly, render_report_state};
 use crate::components::report_cards::{
     CATEGORY_HEADERS, CardSpec, DAY_SERIES, NameAmountCard, PRODUCT_HEADERS, PROMOTION_HEADERS,
     SINCE_YESTERDAY, StatGrid, ZeroBillsBanner, build_bill_count_card, build_day_bars,
-    build_money_cards, build_purchases_card,
+    build_money_cards,
 };
 use crate::sync::use_sync;
 use crate::ui::{RequirePerm, render_table};
@@ -40,7 +40,6 @@ fn build_dashboard_cards(dashboard: &Dashboard) -> Vec<CardSpec> {
     let mut cards =
         vec![CardSpec::plain("Dự kiến", format_money(dashboard.expected)).with_hint(EXPECTED_HINT)];
     cards.extend(build_money_cards(today, yesterday, SINCE_YESTERDAY));
-    cards.push(build_purchases_card(today, yesterday, SINCE_YESTERDAY));
     cards.push(CardSpec::plain(
         "Đang chơi",
         format!("{} / {} bàn", dashboard.playing, dashboard.tables_active),
@@ -229,13 +228,12 @@ mod tests {
             vec![
                 ("Dự kiến", "200.000 đ"),
                 ("Doanh thu", "150.000 đ"),
-                ("Thực nhận", "144.000 đ"),
                 ("Tiền giờ", "100.000 đ"),
                 ("Tiền đồ", "50.000 đ"),
                 ("Giảm giờ", "5.000 đ"),
                 ("Giảm đồ", "0 đ"),
-                ("Làm tròn", "-1.000 đ"),
                 ("Mua đồ", "30.000 đ"),
+                ("Thực nhận", "144.000 đ"),
                 ("Đang chơi", "2 / 5 bàn"),
                 ("Số hóa đơn", "4"),
             ]
@@ -246,21 +244,17 @@ mod tests {
     fn the_live_cards_have_nothing_to_compare_with_and_the_rest_compare_with_yesterday() {
         let cards = build_dashboard_cards(&dashboard());
         assert_eq!(
-            cards
-                .iter()
-                .map(|card| card.compare.map(|compare| compare.describe()))
-                .collect::<Vec<_>>()[..3],
+            [0, 1, 6, 7, 8]
+                .map(|index| &cards[index])
+                .map(|card| (card.label, card.compare.map(|compare| compare.describe()))),
             [
-                None,
-                Some(String::from("▲ 50% so với hôm qua")),
-                Some(String::from("▲ 44% so với hôm qua")),
+                ("Dự kiến", None),
+                ("Doanh thu", Some(String::from("▲ 50% so với hôm qua"))),
+                ("Mua đồ", Some(String::from("▲ 50% so với hôm qua"))),
+                ("Thực nhận", Some(String::from("▲ 44% so với hôm qua"))),
+                ("Đang chơi", None),
             ]
         );
-        assert_eq!(
-            cards[8].compare.map(|compare| compare.describe()),
-            Some(String::from("▲ 50% so với hôm qua"))
-        );
-        assert_eq!(cards[9].compare, None);
     }
 
     #[test]

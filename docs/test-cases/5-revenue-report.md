@@ -20,6 +20,20 @@ A report covers a week (Monday to Sunday), a month or a quarter; `offset` 0 is t
 
 A cancelled bill is in no figure.
 
+## Figure cards
+
+### TC-REV-06: The cards of the period
+- **App:** Counter PC, pages "Báo cáo doanh thu", "Trang chủ"
+- **Precondition:** Today 2 Nước tăng lực were sold for 80.000đ and a purchase of 50.000đ was recorded; Bàn 1 is running
+- **Steps:**
+  1. As the manager, open the report of this week
+  2. Open "Trang chủ"
+- **Expected:**
+  - Step 1 shows exactly 8 cards in this order: "Doanh thu", "Tiền giờ", "Tiền đồ", "Giảm giờ", "Giảm đồ", "Mua đồ", "Thực nhận", "Số hóa đơn", each compared with "kỳ trước"
+  - "Thực nhận" is what the guests paid, 80.000đ, not less the 50.000đ of "Mua đồ", and carries the line "Chưa trừ Mua đồ"
+  - Step 2 shows "Dự kiến", then the first 7 cards of step 1 in the same order compared with "hôm qua", then "Đang chơi" and "Số hóa đơn"; "Dự kiến" and "Đang chơi" are not compared
+- **Run:** manual — layout of the page
+
 ## Daily table
 
 ### TC-REV-01: The figures of one day
@@ -49,6 +63,22 @@ A cancelled bill is in no figure.
   1. As the manager, open the report of the week that holds yesterday, and the week before when yesterday was a Monday
 - **Expected:**
   - The row of the day before yesterday: Tiền Đồ 40.000đ; the row of yesterday: Tiền Đồ 80.000đ
+
+### TC-REV-07: The daily table and its export button
+- **App:** Counter PC, pages "Báo cáo doanh thu", "Trang chủ"
+- **Precondition:** Today 2 Nước tăng lực were sold for 80.000đ and a purchase of 50.000đ was recorded
+- **Steps:**
+  1. As the manager, open the report of this week and click "Xuất Excel"
+  2. Click "◀", then "Tháng", and click "Xuất Excel" after each
+  3. Open "Trang chủ"
+- **Expected:**
+  - Below the chart, "Bảng doanh thu theo ngày" shows the title "Báo Cáo Doanh Thu Từ 08:00:00 (Monday) đến 07:59:00 (next Monday)", the button "Xuất Excel" and a table of 9 columns: STT, Ngày Bắt Đầu, Ngày Kết Thúc, Tiền Giờ, Tiền Đồ, Giảm Giá Game, Giảm Giá Đồ, Mua Đồ, Thực Thu
+  - The table holds 1 row per day, numbered from 1, with its first and last minute as in TC-REV-04 and its money as "80.000"; the row of today holds 0, 80.000, 0, 0, 50.000, 30.000
+  - The last row is empty but for "Tổng cộng" under Mua Đồ and 30.000 under Thực Thu; below the table stands "Thực Thu là tiền khách đã trả, đã làm tròn, trừ Mua Đồ"
+  - The chart has no "Xem bảng số liệu"
+  - After each click of step 2 the title, the rows and the name of the saved file are those of the period on screen; the cells of a file are those of the table
+  - The chart of the last 7 days on "Trang chủ" still opens its table with "Xem bảng số liệu"
+- **Run:** manual — layout of the page
 
 ## Revenue Excel export
 

@@ -2438,6 +2438,10 @@ button {
   margin: 0;
 }
 
+.report-card .settings-hint {
+  margin: var(--space-3) 0;
+}
+
 .report-actions {
   display: flex;
   justify-content: flex-end;

@@ -1,12 +1,17 @@
-use bia_core::clock::PeriodKind;
+use bia_core::clock::{LocalClock, PeriodKind};
+use bia_core::money::format_vnd;
 use bia_core::perm;
-use bia_core::report::{MAX_PERIOD_OFFSET, RevenueQuery, RevenueReport};
+use bia_core::report::{
+    DAY_TABLE_HEADERS, DAY_TABLE_TOTAL_LABEL, DayRow, MAX_PERIOD_OFFSET, RevenueQuery,
+    RevenueReport, day_to_cells, describe_day_table_title, name_revenue_file,
+};
 use bia_core::sync::paths;
 use leptos::prelude::*;
 
-use crate::api::use_api;
+use crate::api::{ApiError, use_api};
 use crate::app::routes;
 use crate::components::bar_chart::BarChart;
+use crate::components::export_button::{ExportButton, ExportFile};
 use crate::components::load_state::{OnlineOnly, render_report_state};
 use crate::components::report_cards::{
     CATEGORY_HEADERS, CardSpec, DAY_SERIES, NameAmountCard, PROMOTION_HEADERS, ReloadBar,
@@ -14,7 +19,7 @@ use crate::components::report_cards::{
     build_day_bars, build_money_cards,
 };
 use crate::sync::use_sync;
-use crate::ui::{ChipOption, Chips, RequirePerm};
+use crate::ui::{ChipOption, Chips, RequirePerm, render_table};
 
 const KIND_CHOICES: [(PeriodKind, &str); 3] = [
     (PeriodKind::Week, "Tuần"),
@@ -22,6 +27,7 @@ const KIND_CHOICES: [(PeriodKind, &str); 3] = [
     (PeriodKind::Quarter, "Quý"),
 ];
 const DEFAULT_KIND: PeriodKind = PeriodKind::Week;
+const NET_NOTE: &str = "Thực Thu là tiền khách đã trả, đã làm tròn, trừ Mua Đồ";
 
 fn list_kind_options() -> Vec<ChipOption> {
     KIND_CHOICES
@@ -57,6 +63,26 @@ fn build_revenue_cards(report: &RevenueReport) -> Vec<CardSpec> {
         SINCE_PREVIOUS_PERIOD,
     ));
     cards
+}
+
+fn build_day_table(days: &[DayRow], clock: &LocalClock) -> Vec<Vec<String>> {
+    let mut rows: Vec<Vec<String>> = (1..)
+        .zip(days)
+        .map(|(number, day)| day_to_cells(number, day, clock).to_vec())
+        .collect();
+    let mut total_row: [String; DAY_TABLE_HEADERS.len()] = Default::default();
+    let [.., label, net] = &mut total_row;
+    *label = DAY_TABLE_TOTAL_LABEL.to_owned();
+    *net = format_vnd(days.iter().map(DayRow::net_received).sum());
+    rows.push(total_row.to_vec());
+    rows
+}
+
+fn build_export_file(query: RevenueQuery, report: &RevenueReport) -> ExportFile {
+    ExportFile {
+        path: format!("{}{}", paths::REPORT_REVENUE_EXPORT, query.to_query()),
+        name: name_revenue_file(report.from, report.to),
+    }
 }
 
 #[component]
@@ -130,9 +156,14 @@ fn Revenue() -> impl IntoView {
 #[component]
 fn RevenueReportView(query: Memo<RevenueQuery>) -> impl IntoView {
     let api = use_api();
+    let sync = use_sync();
     let report = LocalResource::new(move || {
-        let path = format!("{}{}", paths::REPORT_REVENUE, query.get().to_query());
-        async move { api.get::<RevenueReport>(&path).await }
+        let query = query.get();
+        let path = format!("{}{}", paths::REPORT_REVENUE, query.to_query());
+        async move {
+            let report = api.get::<RevenueReport>(&path).await?;
+            Ok::<_, ApiError>((query, report))
+        }
     });
     let reload = Callback::new(move |()| report.refetch());
     view! {
@@ -141,16 +172,25 @@ fn RevenueReportView(query: Memo<RevenueQuery>) -> impl IntoView {
             render_report_state(
                 report.get(),
                 "Không tải được báo cáo doanh thu",
-                |report| view! { <RevenueView report /> }.into_any(),
+                |(query, report)| {
+                    let clock = sync.catalog.with_untracked(|catalog| catalog.clock());
+                    view! { <RevenueView report query clock /> }.into_any()
+                },
             )
         }}
     }
 }
 
 #[component]
-fn RevenueView(report: RevenueReport) -> impl IntoView {
+fn RevenueView(report: RevenueReport, query: RevenueQuery, clock: LocalClock) -> impl IntoView {
     let cards = build_revenue_cards(&report);
     let day_bars = Signal::stored(build_day_bars(&report.by_day));
+    let export_file = Signal::stored(Some(build_export_file(query, &report)));
+    let day_table = render_table(
+        &DAY_TABLE_HEADERS,
+        build_day_table(&report.by_day, &clock),
+        "",
+    );
     view! {
         <ZeroBillsBanner
             count=report.totals.zero_bills
@@ -159,7 +199,18 @@ fn RevenueView(report: RevenueReport) -> impl IntoView {
         <StatGrid cards />
         <section class="card report-card">
             <h2>"Doanh thu theo ngày"</h2>
-            <BarChart rows=day_bars series=DAY_SERIES />
+            <BarChart rows=day_bars series=DAY_SERIES has_table=false />
+        </section>
+        <section class="card report-card">
+            <header class="page-header">
+                <h2>"Bảng doanh thu theo ngày"</h2>
+                <ExportButton file=export_file />
+            </header>
+            <p class="settings-hint">
+                {describe_day_table_title(report.from, report.to, &clock)}
+            </p>
+            {day_table}
+            <p class="settings-hint">{NET_NOTE}</p>
         </section>
         <div class="report-columns">
             <NameAmountCard
@@ -288,6 +339,69 @@ mod tests {
                 Some("Số hóa đơn"),
                 Some(String::from("▲ 100% so với kỳ trước")),
             )
+        );
+    }
+
+    #[test]
+    fn the_day_table_numbers_the_days_and_ends_with_the_total_under_the_net_column() {
+        let days = [
+            DayRow {
+                day: chrono::NaiveDate::from_ymd_opt(2026, 12, 7).unwrap(),
+                game: 100_000,
+                product: 50_000,
+                discount_game: 5_000,
+                discount_product: 1_000,
+                received: 144_000,
+                purchases: 30_000,
+            },
+            DayRow {
+                day: chrono::NaiveDate::from_ymd_opt(2026, 12, 8).unwrap(),
+                purchases: 200_000,
+                ..DayRow::default()
+            },
+        ];
+        assert_eq!(
+            build_day_table(&days, &LocalClock::default()),
+            [
+                [
+                    "1",
+                    "07/12/2026 8:00:00 SA",
+                    "08/12/2026 7:59:00 SA",
+                    "100.000",
+                    "50.000",
+                    "5.000",
+                    "1.000",
+                    "30.000",
+                    "114.000",
+                ],
+                [
+                    "2",
+                    "08/12/2026 8:00:00 SA",
+                    "09/12/2026 7:59:00 SA",
+                    "0",
+                    "0",
+                    "0",
+                    "0",
+                    "200.000",
+                    "-200.000",
+                ],
+                ["", "", "", "", "", "", "", "Tổng cộng", "-86.000"],
+            ]
+        );
+    }
+
+    #[test]
+    fn the_export_file_covers_the_period_on_screen_and_is_named_by_its_first_and_last_day() {
+        let query = RevenueQuery {
+            kind: PeriodKind::Week,
+            offset: -2,
+        };
+        assert_eq!(
+            build_export_file(query, &report()),
+            ExportFile {
+                path: String::from("/api/reports/revenue/export?kind=week&offset=-2"),
+                name: String::from("doanh-thu-2026-12-07_2026-12-13.xlsx"),
+            }
         );
     }
 }
