@@ -79,7 +79,7 @@ Chỉ tạo được tài khoản giám đốc một lần. Các nhân viên kh�
 ### Đăng nhập và đăng xuất
 
 1. Mở app (máy tính hoặc điện thoại). Nếu chưa đăng nhập, app tự hiện trang **Đăng nhập**.
-2. Nhập **Tài khoản** và **Mật khẩu**, bấm **Đăng nhập**.
+2. Nhập **Tài khoản** và **Mật khẩu**, bấm **Đăng nhập**. App không cho trình duyệt nhớ tài khoản và mật khẩu, và phím Enter không gửi: phải bấm nút.
 3. Sai tài khoản hoặc mật khẩu thì app báo "Sai tài khoản hoặc mật khẩu". Nhập sai 5 lần liên tiếp, app khóa đăng nhập 1 phút.
 4. Khi xong việc, bấm **Đăng xuất** ở góc trên bên phải. Dùng chung máy thì luôn đăng xuất để người sau không dùng nhầm tài khoản của bạn. Hết giờ làm thì giao ca, kết thúc ngày hoặc bấm **Ra về** trong trang **Chấm công** (mục 8), vì **Đăng xuất** không chấm giờ về.
 5. Sang ngày mới, app yêu cầu mọi người đăng nhập lại. Người đang trong ca qua nửa đêm thì không bị đăng xuất.
@@ -126,6 +126,8 @@ Dòng nút **Tất cả**, **Bàn lỗ**, **Bàn Trà - Nước**… phía trên
 
 Trên mỗi thẻ có bốn nút: **Bật**, **Tạm dừng**, **Tắt** và **Giỏ hàng**. Nút không dùng được ở trạng thái hiện tại thì mờ đi (trên điện thoại thì ẩn). Bấm **Bật**, **Tạm dừng**, **Tắt** là có tác dụng ngay, không phải mở trang của bàn. Thao tác bị máy chủ từ chối thì app báo lý do, ví dụ "Bạn không có quyền thực hiện thao tác này".
 
+Bấm vào chỗ khác trên thẻ (tên bàn, đồng hồ hoặc khoảng trống) là mở trang chi tiết bàn đó để thanh toán. Chỉ nút **Giỏ hàng** mới mở khung chọn món.
+
 ![Sơ đồ bàn: tất cả bàn đang trống](images/04-ban-hang-so-do-ban.png)
 
 ### Bật bàn
@@ -136,15 +138,15 @@ Trên mỗi thẻ có bốn nút: **Bật**, **Tạm dừng**, **Tắt** và **G
 
 ### Chọn món nhanh
 
-1. Ở trang **Danh sách bàn**, bấm vào thẻ bàn hoặc nút **Giỏ hàng**. Khung chọn món mở ra: trên máy tính nằm bên phải, trên điện thoại chiếm cả màn hình. Bàn còn trống thì bấm **Bật bàn** trước.
+1. Ở trang **Danh sách bàn**, bấm nút **Giỏ hàng** trên thẻ bàn. Khung chọn món mở ra: trên máy tính nằm bên phải, trên điện thoại chiếm cả màn hình. Bàn còn trống thì bấm **Bật bàn** trước.
 2. Tìm món bằng ô **Tìm món** hoặc chọn nhóm món, rồi bấm vào ảnh món hoặc dấu **+**. Dấu **−** để bớt.
 3. Cần dặn bếp hay quầy bar thì gõ vào ô **Ghi chú** của món (tối đa 100 ký tự). Trên điện thoại, bấm **Xem & ghi chú** để thấy ô này. Ghi chú hiện ở trang chi tiết bàn, không in ra hóa đơn.
 4. Bấm **Giá đặc biệt** nếu bán theo giá đặc biệt. Giá này áp dụng cho mọi món đang chọn của bàn; món chưa có giá đặc biệt giữ giá chung.
 5. Bấm **Thêm … món vào Bàn …**. Khung vẫn mở để chọn tiếp.
 
-Đổi bàn mà không cần đóng khung: trên máy tính bấm thẻ bàn khác ở bên trái; trên điện thoại bấm **‹** **›** để sang bàn đang có khách, hoặc bấm tên bàn để chọn bàn bất kỳ. Món đang chọn của mỗi bàn được giữ riêng, số màu cam trên thẻ là số món chưa thêm vào bàn.
+Đổi bàn mà không cần đóng khung: trên máy tính bấm nút **Giỏ hàng** trên thẻ của bàn kia ở bên trái; trên điện thoại bấm **‹** **›** để sang bàn đang có khách, hoặc bấm tên bàn để chọn bàn bất kỳ. Món đang chọn của mỗi bàn được giữ riêng, số màu cam trên thẻ là số món chưa thêm vào bàn.
 
-> **Lưu ý:** bấm **Hủy** hoặc **✕**, hoặc mở trang chi tiết bàn, sẽ bỏ hết món đã chọn mà chưa thêm của **mọi** bàn.
+> **Lưu ý:** bấm **Hủy** hoặc **✕**, hoặc mở trang chi tiết bàn (kể cả khi bấm vào chỗ trống trên thẻ), sẽ bỏ hết món đã chọn mà chưa thêm của **mọi** bàn.
 
 Muốn thanh toán, chuyển bàn hay trả món, bấm **Chi tiết & thanh toán** (điện thoại: **Thanh toán**).
 
@@ -209,14 +211,17 @@ Thanh toán nằm ngay trong trang chi tiết bàn, khung **Thanh toán** bên p
 
 ### Mã QR chuyển khoản
 
-Khi khách chuyển khoản, hóa đơn in kèm mã QR "Quét mã để chuyển khoản" để khách quét là ra đúng số tiền. Để có mã này, giám đốc khai báo tài khoản ngân hàng của quán một lần:
+Khi khách chuyển khoản, hóa đơn in kèm mã QR "Quét mã để chuyển khoản" để khách quét là ra đúng số tiền. Quán khai được nhiều tài khoản ngân hàng, mỗi tài khoản nhận hóa đơn đến một mức tiền; app chọn tài khoản theo tổng tiền của hóa đơn. Giám đốc khai báo:
 
-1. Vào **Cài đặt > Tài khoản ngân hàng**.
-2. Chọn **Ngân hàng** (hoặc "Ngân hàng khác" rồi nhập mã BIN 6 số), nhập **Số tài khoản** và **Chủ tài khoản**.
-3. Tích ô **In QR trên mọi hóa đơn** nếu muốn cả hóa đơn tiền mặt và phiếu tạm tính cũng có mã QR.
-4. Bấm **Lưu**. App báo "Đã lưu tài khoản ngân hàng".
+1. Vào **Cài đặt > Tài khoản ngân hàng**, bấm **Thêm tài khoản**.
+2. Chọn **Ngân hàng** (hoặc "Ngân hàng khác (nhập mã BIN)" rồi nhập mã BIN 6 số và tên ngân hàng), nhập **Số tài khoản** và **Chủ tài khoản**.
+3. Ở ô **Dùng cho hóa đơn đến (đ)**, nhập mức cao nhất mà tài khoản này nhận. Để trống nghĩa là tài khoản nhận mọi số tiền lớn hơn các mức khác.
+4. Bấm **Lưu tài khoản**. Muốn đổi hay bỏ tài khoản thì bấm **Sửa** hoặc **Xóa** trên thẻ của nó. Hai tài khoản không được trùng mức tiền.
+5. Tích ô **In QR trên mọi hóa đơn (cả tiền mặt và phiếu tạm tính)** nếu muốn cả hóa đơn tiền mặt và phiếu tạm tính cũng có mã QR. Ô này lưu ngay khi tích.
 
-![Trang Tài khoản ngân hàng (số tài khoản trong hình là số mẫu)](images/05-tai-khoan-ngan-hang.png)
+Ví dụ hai mức: tài khoản thứ nhất để mức 200.000đ, tài khoản thứ hai để mức 1.000.000đ. Hóa đơn đến 200.000đ dùng tài khoản thứ nhất, trên 200.000đ đến 1.000.000đ dùng tài khoản thứ hai. Hóa đơn trên 1.000.000đ dùng tài khoản để trống mức; không có tài khoản nào để trống thì dùng tài khoản có mức cao nhất, ở đây là tài khoản thứ hai. Chưa có tài khoản nào thì hóa đơn không in mã QR.
+
+![Trang Tài khoản ngân hàng ở bản trước, khi chỉ khai được một tài khoản (số tài khoản trong hình là số mẫu)](images/05-tai-khoan-ngan-hang.png)
 
 ## 6. Khi máy tính mất điện hoặc mất mạng
 
@@ -271,8 +276,8 @@ App tự ghi giờ vào, giờ về của nhân viên, đối chiếu tiền tro
 
 ### Giờ vào và giờ về
 
-- **Giờ vào:** app tự chấm khi nhân viên đăng nhập lần đầu trong ngày, trên máy tính hay điện thoại đều tính. Đăng nhập lại trong lúc đang làm thì giữ giờ vào đầu tiên.
-- **Giờ về:** app chấm khi giao ca, khi kết thúc ngày, hoặc khi bấm **Ra về** trong trang **Chấm công**.
+- **Giờ vào:** app tự chấm khi nhân viên đăng nhập lần đầu trong ngày, trên máy tính hay điện thoại đều tính. Đăng nhập lại trong lúc đang làm thì giữ giờ vào đầu tiên. Phục vụ còn chấm được ngay tại quầy (xem mục dưới).
+- **Giờ về:** app chấm khi giao ca, khi kết thúc ngày, hoặc khi bấm **Ra về** trong trang **Chấm công** hay trang **Phục vụ**.
 - Người đang giữ két thấy nút **Giao ca** thay cho **Ra về**: phải giao ca hoặc kết thúc ngày.
 - Đã ra về mà quay lại làm trong ngày thì vào **Chấm công**, bấm **Vào ca**.
 - **Đăng xuất** không chấm giờ về.
@@ -282,12 +287,24 @@ Chỉ người có quyền **Chấm công** mới được chấm giờ. Theo m�
 
 Trang **Chấm công** cho biết bạn đang làm từ mấy giờ, hay chưa vào ca, và liệt kê giờ công của riêng bạn. Nhân viên không bán hàng đăng nhập xong là vào thẳng trang này. Khi về, bấm **Ra về**; riêng người đang giữ két phải **Giao ca** trước.
 
+### Phục vụ chấm công tại quầy
+
+Phục vụ không cần dùng điện thoại: đến máy tính ở quầy chấm công, thu ngân vẫn giữ đăng nhập của mình.
+
+- **Ai mở được trang:** người có quyền **Chốt ca / thanh toán ca**, trừ tài khoản có vai trò **Phục vụ**.
+- **Danh sách:** các tài khoản vai trò **Phục vụ** đang hoạt động và có quyền **Chấm công**.
+
+1. Thu ngân mở **Phục vụ** (nhóm **Vận hành**, ngay sau **Chấm công**).
+2. Phục vụ bấm vào thẻ có tên mình. Thẻ ghi **Đang làm từ** mấy giờ, hoặc **Chưa vào ca**.
+3. Phục vụ nhập mật khẩu của mình vào ô **Mật khẩu**, rồi bấm **Vào ca** khi đến hoặc **Ra về** khi về. App báo tên kèm "Đã chấm giờ vào" và giờ vào, hoặc "Đã chấm giờ về" và thời gian đã làm.
+4. Sai mật khẩu thì app báo "Mật khẩu của phục vụ không đúng"; sai 5 lần liên tiếp thì khóa 1 phút.
+
 ### Giao ca cho người sau
 
 1. Người đang giữ két vào **Giao ca**. Khung đầu trang hiện **Tiền đầu ca**, **Tiền mặt bán được**, **Tiền mặt phải có** và **Chuyển khoản theo máy**.
 2. Chọn người ở ô **Chọn người nhận ca**.
-3. Đếm két và nhập vào ô **Tiền mặt**. App báo ngay **Khớp**, **Thiếu** hoặc **Thừa** bao nhiêu.
-4. Xem lại ô **Tiền trong thẻ** (tiền chuyển khoản). App điền sẵn số theo máy, sửa lại nếu tài khoản nhận được số khác. Có thể ghi thêm ở **Chú thích**.
+3. Đếm két và nhập vào ô **Tiền mặt**.
+4. Có thể ghi thêm ở ô **Chú thích**. Bấm Enter để xuống dòng; ô tự cao lên cho thấy hết chữ.
 5. Người nhận ca tự nhập mật khẩu của mình vào ô **Mật khẩu người nhận ca**.
 6. Bấm **Giao ca**. App chấm giờ về cho người giao, giờ vào cho người nhận, rồi chuyển máy sang tài khoản người nhận.
 
@@ -295,12 +312,12 @@ Số tiền mặt vừa bàn giao là **Tiền đầu ca** của ca sau.
 
 ### Kết thúc ngày làm việc
 
-1. Vào **Giao ca**, nhập **Tiền mặt** và **Tiền trong thẻ** như khi giao ca. Không cần chọn người nhận và mật khẩu.
+1. Vào **Giao ca**, đếm két, nhập **Tiền mặt** và ghi **Chú thích** nếu cần. Không cần chọn người nhận và mật khẩu.
 2. Bấm **Kết thúc ngày làm việc**. App nhắc nếu còn bàn đang chơi và liệt kê những người chưa ra về.
 3. Nhập **Tiền để lại két**. Đây là tiền đầu ca của ngày hôm sau, không được lớn hơn số tiền mặt đếm được.
 4. Bấm **Xác nhận kết thúc ngày**. App chấm giờ về cho tất cả những người còn đang làm và đăng xuất bạn khỏi máy.
 
-Người có quyền xem doanh thu thấy thêm danh sách **Các ca đã chốt** ở cuối trang, lọc theo **Hôm nay**, **Tháng**, **Quý**, **Khoảng**.
+Người có quyền xem doanh thu thấy thêm danh sách **Các ca đã chốt** ở cuối trang, lọc theo **Hôm nay**, **Tháng**, **Quý**, **Khoảng**. Cột **Chênh tiền mặt** trong danh sách cho biết ca đó khớp, thiếu hay thừa bao nhiêu.
 
 ### Xem và sửa giờ công
 
@@ -348,21 +365,30 @@ Dành cho giám đốc và người được cấp quyền xem báo cáo. Các t
 
 ### Trang chủ
 
-Mục **Trang chủ** là bảng nhanh của hôm nay, mỗi thẻ so với hôm qua:
+Mục **Trang chủ** là bảng nhanh của hôm nay:
 
 - **Dự kiến:** tiền thực nhận cộng tiền tạm tính của các bàn chưa thanh toán.
-- **Doanh thu**, **Thực nhận** (đã trừ giảm giá), **Tiền giờ**, **Tiền đồ**, **Giảm giờ**, **Giảm đồ**, **Làm tròn**, **Mua đồ**, **Số hóa đơn**.
+- Tiếp theo, đúng thứ tự: **Doanh thu**, **Tiền giờ**, **Tiền đồ**, **Giảm giờ**, **Giảm đồ**, **Mua đồ**, **Thực nhận**. Mỗi thẻ so với hôm qua.
+- **Thực nhận** là tiền khách đã trả và chưa trừ Mua đồ (thẻ ghi "Chưa trừ Mua đồ").
 - **Đang chơi:** số bàn đang chơi trên tổng số bàn.
+- **Số hóa đơn:** cũng so với hôm qua.
 
 Kéo xuống là biểu đồ **7 ngày gần nhất**, **Hóa đơn gần nhất**, **Món bán chạy** và **Trả đồ hôm nay**. Nếu có hóa đơn thu về 0 đồng, đầu trang hiện dòng vàng "Có … hóa đơn thu về 0 đ cần kiểm tra" kèm nút **Xem hóa đơn**.
 
-![Trang chủ với các thẻ số liệu và cảnh báo hóa đơn 0 đồng](images/10-trang-chu.png)
+![Trang chủ với các thẻ số liệu và cảnh báo hóa đơn 0 đồng (hình chụp bản trước, thứ tự thẻ nay đã đổi)](images/10-trang-chu.png)
 
 ### Báo cáo doanh thu
 
-Vào **Quản lý > Báo cáo doanh thu**. Chọn kỳ **Tuần**, **Tháng** hoặc **Quý**, dùng hai nút mũi tên trái và phải để xem kỳ trước hoặc kỳ sau (nút mũi tên phải bị tắt khi đang ở kỳ hiện tại), bấm **Tải lại** để cập nhật. Trang có các thẻ tổng hợp so với kỳ trước, biểu đồ **Doanh thu theo ngày** và các bảng **Theo loại bàn**, **Theo danh mục**, **Khuyến mãi**.
+Vào **Quản lý > Báo cáo doanh thu**. Chọn kỳ **Tuần**, **Tháng** hoặc **Quý**, dùng hai nút mũi tên trái và phải để xem kỳ trước hoặc kỳ sau (nút mũi tên phải bị tắt khi đang ở kỳ hiện tại), bấm **Tải lại** để cập nhật. Trang gồm:
 
-![Báo cáo doanh thu theo tuần](images/10-bao-cao-doanh-thu.png)
+- Các thẻ so với kỳ trước, đúng thứ tự: **Doanh thu**, **Tiền giờ**, **Tiền đồ**, **Giảm giờ**, **Giảm đồ**, **Mua đồ**, **Thực nhận** (chưa trừ Mua đồ), **Số hóa đơn**.
+- Biểu đồ **Doanh thu theo ngày**.
+- **Bảng doanh thu theo ngày**, mỗi ngày một dòng với 9 cột: **STT**, **Ngày Bắt Đầu**, **Ngày Kết Thúc**, **Tiền Giờ**, **Tiền Đồ**, **Giảm Giá Game**, **Giảm Giá Đồ**, **Mua Đồ**, **Thực Thu**. Dòng cuối **Tổng cộng** là tổng Thực Thu của kỳ.
+- Các bảng **Theo loại bàn**, **Theo danh mục**, **Khuyến mãi**.
+
+**Thực Thu** là tiền khách đã trả (đã làm tròn) trừ **Mua Đồ**, tức tiền các phiếu nhập hàng trong ngày, nên có thể là số âm. Một ngày tính từ giờ bắt đầu ngày kinh doanh của quán đến trước giờ đó hôm sau. Bấm **Xuất Excel** để tải bảng của đúng kỳ đang xem (tệp dạng `doanh-thu-2026-12-01_2026-12-31.xlsx`); app báo "Đã tải file Excel".
+
+![Báo cáo doanh thu theo tuần (hình chụp bản trước, chưa có thẻ Mua đồ và bảng theo ngày)](images/10-bao-cao-doanh-thu.png)
 
 ### KPI nhân viên và trả đồ
 
@@ -446,6 +472,7 @@ Quyền quyết định mỗi người thấy mục nào và làm được việ
    - **Vai trò:** chọn một vai trò, tích hoặc bỏ tích các quyền, rồi bấm **Lưu quyền của vai trò**. Các quyền nhạy cảm có nhãn đỏ **Nguy hiểm**.
 2. Người dùng thiếu quyền vào trang nào đó sẽ thấy "Bạn không có quyền xem trang này".
 3. Quyền **Chấm công** quyết định vai trò nào được app chấm giờ vào, giờ về. Thu Ngân, Phục vụ và Lễ tân được tích sẵn; bỏ tích nếu không muốn chấm công vai trò đó.
+4. Muốn ẩn một mục khỏi menu của một vai trò (hoặc của riêng một người), bỏ tích quyền của mục đó: **Đặt bàn** và **Lịch đặt bàn** theo quyền **Đặt bàn: xem yêu cầu và lịch đặt bàn** (nhóm **ĐẶT BÀN**); **Xuất kho** theo quyền **Xuất kho: xem**, **Nhà cung cấp** theo quyền **Quản lý nhà cung cấp** (nhóm **HÀNG HÓA (kho)**).
 
 > **Quyền có sẵn của nhân viên:** **Thu Ngân**, **Phục vụ** và **Lễ tân** có cùng một bộ quyền: bán hàng, xem tồn kho, tạo phiếu kiểm kho, giao ca và chấm công. Riêng **giảm giá thủ công**, **đổi giờ bắt đầu** và **thanh toán không in hóa đơn** chỉ Thu Ngân có. Muốn hạn chế vai trò nào, vào **Phân quyền > Vai trò**, bỏ tích các quyền đó trong nhóm **BÁN HÀNG (bàn, thanh toán)** rồi bấm **Lưu quyền của vai trò**.
 
