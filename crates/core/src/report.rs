@@ -2,16 +2,30 @@ use chrono::NaiveDate;
 use serde::{Deserialize, Serialize};
 
 use crate::bill_list::BillRow;
-use crate::clock::{Period, PeriodKind};
+use crate::clock::{LocalClock, Period, PeriodKind};
 use crate::ids::{Id, UtcMs};
 use crate::list::QueryString;
-use crate::money::Vnd;
+use crate::money::{Vnd, format_vnd};
 
 const DATE_FORMAT: &str = "%d/%m/%Y";
 
 pub const MAX_PERIOD_OFFSET: i32 = 1_000;
 pub const REVENUE_PERIOD_KINDS: [PeriodKind; 3] =
     [PeriodKind::Week, PeriodKind::Month, PeriodKind::Quarter];
+
+pub const DAY_TABLE_HEADERS: [&str; 9] = [
+    "STT",
+    "Ngày Bắt Đầu",
+    "Ngày Kết Thúc",
+    "Tiền Giờ",
+    "Tiền Đồ",
+    "Giảm Giá Game",
+    "Giảm Giá Đồ",
+    "Mua Đồ",
+    "Thực Thu",
+];
+pub const DAY_TABLE_TOTAL_LABEL: &str = "Tổng cộng";
+pub const DAY_AMOUNT_COUNT: usize = 6;
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Default, Serialize, Deserialize)]
 pub struct Totals {
@@ -37,17 +51,87 @@ pub struct NameAmount {
     pub amount: Vnd,
 }
 
-#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Default, Serialize, Deserialize)]
 pub struct DayRow {
     pub day: NaiveDate,
     pub game: Vnd,
     pub product: Vnd,
+    #[serde(default)]
+    pub discount_game: Vnd,
+    #[serde(default)]
+    pub discount_product: Vnd,
+    #[serde(default)]
+    pub received: Vnd,
+    #[serde(default)]
+    pub purchases: Vnd,
 }
 
 impl DayRow {
     pub fn describe_day(&self) -> String {
         self.day.format("%d/%m").to_string()
     }
+
+    pub fn net_received(&self) -> Vnd {
+        self.received - self.purchases
+    }
+
+    /// The money of the day in the order of the last columns of `DAY_TABLE_HEADERS`.
+    pub fn amounts(&self) -> [Vnd; DAY_AMOUNT_COUNT] {
+        [
+            self.game,
+            self.product,
+            self.discount_game,
+            self.discount_product,
+            self.purchases,
+            self.net_received(),
+        ]
+    }
+}
+
+pub fn day_to_cells(
+    number: usize,
+    row: &DayRow,
+    clock: &LocalClock,
+) -> [String; DAY_TABLE_HEADERS.len()] {
+    let (start, end) = clock.describe_business_day(row.day);
+    let [
+        game,
+        product,
+        discount_game,
+        discount_product,
+        purchases,
+        net,
+    ] = row.amounts().map(format_vnd);
+    [
+        number.to_string(),
+        start,
+        end,
+        game,
+        product,
+        discount_game,
+        discount_product,
+        purchases,
+        net,
+    ]
+}
+
+pub fn describe_day_table_title(from: NaiveDate, to: NaiveDate, clock: &LocalClock) -> String {
+    let describe = |at: UtcMs| {
+        format!(
+            "{}:00 {}",
+            clock.local_hm(at),
+            clock.local_date(at).format(DATE_FORMAT)
+        )
+    };
+    format!(
+        "Báo Cáo Doanh Thu Từ {} đến {}",
+        describe(clock.day_bounds(from).0),
+        describe(clock.last_minute_of(to))
+    )
+}
+
+pub fn name_revenue_file(from: NaiveDate, to: NaiveDate) -> String {
+    format!("doanh-thu-{from}_{to}.xlsx")
 }
 
 pub fn describe_date_range(from: NaiveDate, to: NaiveDate) -> String {
@@ -291,10 +375,71 @@ mod tests {
     fn a_day_row_reads_as_day_and_month() {
         let row = DayRow {
             day: date(2026, 12, 3),
-            game: 0,
-            product: 0,
+            ..DayRow::default()
         };
         assert_eq!(row.describe_day(), "03/12");
+    }
+
+    #[test]
+    fn the_net_of_a_day_is_what_guests_paid_less_the_purchases_and_may_be_negative() {
+        let net_of = |received, purchases| {
+            DayRow {
+                received,
+                purchases,
+                ..DayRow::default()
+            }
+            .net_received()
+        };
+        assert_eq!(
+            [net_of(150_000, 40_000), net_of(0, 40_000)],
+            [110_000, -40_000]
+        );
+    }
+
+    #[test]
+    fn a_day_fills_the_nine_columns_of_the_day_table_in_the_order_of_their_headers() {
+        let row = DayRow {
+            day: date(2026, 3, 9),
+            game: 2_923_999,
+            product: 1_706_000,
+            discount_game: 53_600,
+            discount_product: 15_000,
+            received: 4_561_399,
+            purchases: 3_905_000,
+        };
+        let cells = day_to_cells(9, &row, &LocalClock::default());
+        assert_eq!(
+            DAY_TABLE_HEADERS
+                .into_iter()
+                .zip(cells.iter().map(String::as_str))
+                .collect::<Vec<_>>(),
+            [
+                ("STT", "9"),
+                ("Ngày Bắt Đầu", "09/03/2026 8:00:00 SA"),
+                ("Ngày Kết Thúc", "10/03/2026 7:59:00 SA"),
+                ("Tiền Giờ", "2.923.999"),
+                ("Tiền Đồ", "1.706.000"),
+                ("Giảm Giá Game", "53.600"),
+                ("Giảm Giá Đồ", "15.000"),
+                ("Mua Đồ", "3.905.000"),
+                ("Thực Thu", "656.399"),
+            ]
+        );
+    }
+
+    #[test]
+    fn the_day_table_is_titled_and_its_file_named_by_the_first_and_last_day() {
+        let (from, to) = (date(2026, 3, 1), date(2026, 3, 31));
+        assert_eq!(
+            [
+                describe_day_table_title(from, to, &LocalClock::default()),
+                name_revenue_file(from, to),
+            ],
+            [
+                "Báo Cáo Doanh Thu Từ 08:00:00 01/03/2026 đến 07:59:00 01/04/2026",
+                "doanh-thu-2026-03-01_2026-03-31.xlsx",
+            ]
+        );
     }
 
     fn kpi_filter(staff: Option<&str>, print_area: Option<&str>) -> KpiFilter {

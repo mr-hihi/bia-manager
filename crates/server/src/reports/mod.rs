@@ -1,5 +1,6 @@
 pub mod breakdown;
 pub mod dashboard;
+pub mod day_sheet;
 pub mod kpi;
 pub mod names;
 pub mod returns;
@@ -63,9 +64,10 @@ pub fn find_totals(conn: &Connection, from: NaiveDate, to: NaiveDate) -> ApiResu
 }
 
 pub fn find_day_rows(conn: &Connection, from: NaiveDate, to: NaiveDate) -> ApiResult<Vec<DayRow>> {
-    let sums = conn
+    let paid_days = conn
         .prepare(
-            "SELECT business_day, SUM(total_game), SUM(total_product) FROM bills \
+            "SELECT business_day, SUM(total_game), SUM(total_product), SUM(discount_game), \
+             SUM(discount_product), SUM(total) FROM bills \
              WHERE status = :paid AND business_day BETWEEN :from AND :to GROUP BY business_day",
         )?
         .query_map(
@@ -75,24 +77,28 @@ pub fn find_day_rows(conn: &Connection, from: NaiveDate, to: NaiveDate) -> ApiRe
                 ":to": to.to_string(),
             },
             |row| {
-                Ok((
-                    parse_date_column(row, 0)?,
-                    row.get::<_, Vnd>(1)?,
-                    row.get::<_, Vnd>(2)?,
-                ))
+                Ok(DayRow {
+                    day: parse_date_column(row, 0)?.unwrap_or_default(),
+                    game: row.get(1)?,
+                    product: row.get(2)?,
+                    discount_game: row.get(3)?,
+                    discount_product: row.get(4)?,
+                    received: row.get(5)?,
+                    purchases: 0,
+                })
             },
         )?
         .collect::<rusqlite::Result<Vec<_>>>()?;
-    let sums_by_day: BTreeMap<NaiveDate, (Vnd, Vnd)> = sums
-        .into_iter()
-        .filter_map(|(day, game, product)| day.map(|day| (day, (game, product))))
-        .collect();
+    let paid_by_day: BTreeMap<NaiveDate, DayRow> =
+        paid_days.into_iter().map(|row| (row.day, row)).collect();
+    let purchases_by_day = docs::find_purchase_totals_by_day(conn, from, to)?;
     Ok(from
         .iter_days()
         .take_while(|day| *day <= to)
-        .map(|day| {
-            let (game, product) = sums_by_day.get(&day).copied().unwrap_or_default();
-            DayRow { day, game, product }
+        .map(|day| DayRow {
+            day,
+            purchases: purchases_by_day.get(&day).copied().unwrap_or_default(),
+            ..paid_by_day.get(&day).copied().unwrap_or_default()
         })
         .collect())
 }
@@ -203,8 +209,7 @@ mod tests {
         assert_eq!((totals.bill_count, totals.zero_bills), (1, 1));
     }
 
-    fn purchases_of_three_days() -> [Vnd; 4] {
-        let mut ledger = Ledger::new();
+    fn record_purchases_of_two_days(ledger: &mut Ledger) {
         add_sample_products(&ledger.conn);
         let stamp = |day_offset| stamp_at(on_day(day_offset, 9, 0));
         let mut record = |kind, day_offset, lines: &[(&str, f64, Vnd)]| {
@@ -222,6 +227,11 @@ mod tests {
                 [],
             )
             .unwrap();
+    }
+
+    fn purchases_of_three_days() -> [Vnd; 4] {
+        let mut ledger = Ledger::new();
+        record_purchases_of_two_days(&mut ledger);
         [(0, 0), (1, 1), (0, 1), (2, 2)].map(|(from, to)| {
             find_totals(&ledger.conn, date(from), date(to))
                 .unwrap()
@@ -259,6 +269,62 @@ mod tests {
         assert_eq!(
             (rows[0].game, rows[0].product),
             (totals.game, totals.product)
+        );
+    }
+
+    fn bills_and_purchases() -> Ledger {
+        let mut ledger = Ledger::new();
+        ledger
+            .sell(Sale::new("sess-a", on_day(0, 15, 0)).with_promotion(ids::STUDENT_PROMOTION))
+            .sell(Sale::new("sess-b", on_day(0, 16, 0)))
+            .sell(Sale::new("sess-c", on_day(2, 15, 0)))
+            .set_total("sess-c", 61_000)
+            .save();
+        record_purchases_of_two_days(&mut ledger);
+        ledger
+    }
+
+    #[test]
+    fn the_day_rows_add_up_to_the_totals_of_the_range() {
+        let ledger = bills_and_purchases();
+        let rows = find_day_rows(&ledger.conn, date(-1), date(3)).unwrap();
+        let totals = find_totals(&ledger.conn, date(-1), date(3)).unwrap();
+        let sum_of = |amount: fn(&DayRow) -> Vnd| rows.iter().map(amount).sum::<Vnd>();
+        assert!(totals.discount_game > 0, "the promotion gave a discount");
+        assert_eq!(
+            [
+                sum_of(|row| row.game),
+                sum_of(|row| row.product),
+                sum_of(|row| row.discount_game),
+                sum_of(|row| row.discount_product),
+                sum_of(|row| row.received),
+                sum_of(|row| row.purchases),
+            ],
+            [
+                totals.game,
+                totals.product,
+                totals.discount_game,
+                totals.discount_product,
+                totals.received,
+                totals.purchases,
+            ]
+        );
+    }
+
+    #[test]
+    fn a_day_with_only_purchases_takes_in_less_than_nothing_and_leaves_out_the_deleted_one() {
+        let ledger = bills_and_purchases();
+        let rows = find_day_rows(&ledger.conn, date(1), date(1)).unwrap();
+        assert_eq!(
+            (rows[0], rows[0].net_received()),
+            (
+                DayRow {
+                    day: date(1),
+                    purchases: 7_000,
+                    ..DayRow::default()
+                },
+                -7_000
+            )
         );
     }
 }

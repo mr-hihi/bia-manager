@@ -16,7 +16,7 @@ pub mod summary;
 pub mod xlsx;
 
 #[cfg(test)]
-mod readback;
+pub(crate) mod readback;
 #[cfg(test)]
 mod test_support;
 

@@ -1,4 +1,4 @@
-use std::collections::HashMap;
+use std::collections::{BTreeMap, HashMap};
 
 use bia_core::ids::Id;
 use bia_core::inventory::{
@@ -12,7 +12,7 @@ use rusqlite::{Connection, OptionalExtension, Row, ToSql, Transaction, params};
 use super::{Stamp, next_code, suppliers};
 use crate::error::{ApiError, ApiResult};
 use crate::store::catalog;
-use crate::store::{get_id, parse_enum_column, to_enum_column};
+use crate::store::{get_id, parse_date_column, parse_enum_column, to_enum_column};
 
 const DOC_LIST_LIMIT: i64 = 500;
 const DOC_COLUMNS: &str = "d.id, d.code, d.kind, d.warehouse, d.supplier_id, sp.name, d.at, \
@@ -154,18 +154,34 @@ pub fn list(conn: &Connection, kind: DocKind, filter: &DocFilter) -> ApiResult<D
 }
 
 pub fn find_purchase_total(conn: &Connection, from: NaiveDate, to: NaiveDate) -> ApiResult<Vnd> {
-    let total = conn.query_row(
-        "SELECT COALESCE(SUM(total), 0) FROM stock_docs \
-         WHERE status = ?1 AND kind = ?2 AND business_day BETWEEN ?3 AND ?4",
-        params![
-            doc_statuses::ACTIVE,
-            to_enum_column(&DocKind::Purchase)?,
-            from.to_string(),
-            to.to_string(),
-        ],
-        |row| row.get(0),
-    )?;
-    Ok(total)
+    Ok(find_purchase_totals_by_day(conn, from, to)?.values().sum())
+}
+
+pub fn find_purchase_totals_by_day(
+    conn: &Connection,
+    from: NaiveDate,
+    to: NaiveDate,
+) -> ApiResult<BTreeMap<NaiveDate, Vnd>> {
+    let totals = conn
+        .prepare(
+            "SELECT business_day, SUM(total) FROM stock_docs \
+             WHERE status = ?1 AND kind = ?2 AND business_day BETWEEN ?3 AND ?4 \
+             GROUP BY business_day",
+        )?
+        .query_map(
+            params![
+                doc_statuses::ACTIVE,
+                to_enum_column(&DocKind::Purchase)?,
+                from.to_string(),
+                to.to_string(),
+            ],
+            |row| Ok((parse_date_column(row, 0)?, row.get::<_, Vnd>(1)?)),
+        )?
+        .collect::<rusqlite::Result<Vec<_>>>()?;
+    Ok(totals
+        .into_iter()
+        .filter_map(|(day, total)| Some((day?, total)))
+        .collect())
 }
 
 pub fn insert_doc(tx: &Transaction, doc: &NewDoc, stamp: &Stamp) -> ApiResult<Id> {

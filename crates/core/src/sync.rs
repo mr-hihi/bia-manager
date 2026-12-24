@@ -98,6 +98,7 @@ pub mod paths {
     pub const AUDIT: &str = "/api/audit";
     pub const REPORT_DASHBOARD: &str = "/api/reports/dashboard";
     pub const REPORT_REVENUE: &str = "/api/reports/revenue";
+    pub const REPORT_REVENUE_EXPORT: &str = "/api/reports/revenue/export";
     pub const REPORT_KPI: &str = "/api/reports/kpi";
     pub const REPORT_RETURNS: &str = "/api/reports/returns";
     pub const TAX_PROFILE: &str = "/api/tax/profile";

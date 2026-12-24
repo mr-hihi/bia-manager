@@ -33,6 +33,7 @@ statuses, API, permissions) and a test script (the test cases, executable). They
 | 2 | Tính lương (Payroll) | `docs/business/2-payroll.md` | `docs/test-cases/2-payroll.md` | `crates/server/tests/payroll.rs` |
 | 3 | Bán hàng (Sales) | `docs/business/3-sales.md` | `docs/test-cases/3-sales.md` | `crates/server/tests/sales.rs` |
 | 4 | Thực đơn (Menu) | `docs/business/4-menu.md` | `docs/test-cases/4-menu.md` | `crates/server/tests/menu.rs` |
+| 5 | Báo cáo doanh thu (Revenue report) | `docs/business/5-revenue-report.md` | `docs/test-cases/5-revenue-report.md` | `crates/server/tests/revenue_report.rs` |
 
 Skip only for: typo / formatting fixes, dependency bumps, and pure read-only questions.
 <!-- END AUTO-MANAGED: business-docs -->

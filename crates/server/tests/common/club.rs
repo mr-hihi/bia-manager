@@ -424,7 +424,7 @@ impl Club {
             .unwrap()
     }
 
-    async fn push(&self, ops: Vec<Op>) {
+    pub async fn push(&self, ops: Vec<Op>) {
         let envs: Vec<_> = ops
             .into_iter()
             .map(|op| {

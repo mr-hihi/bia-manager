@@ -13,6 +13,9 @@ const DAYS_PER_WEEK: i64 = 7;
 const MONTHS_PER_YEAR: i64 = 12;
 const MONTHS_PER_QUARTER: i64 = 3;
 const MONTHS_PER_HALF: i64 = 6;
+const HOURS_PER_HALF_DAY: i64 = 12;
+const BEFORE_NOON_LABEL: &str = "SA";
+const AFTER_NOON_LABEL: &str = "CH";
 
 pub fn format_minute_of_day(minute_of_day: u16) -> String {
     let minute_of_day = i64::from(minute_of_day);
@@ -127,12 +130,43 @@ impl LocalClock {
         let first_day = from.trim().parse::<NaiveDate>().ok()?;
         let last_day = to.trim().parse::<NaiveDate>().ok()?;
         (first_day <= last_day).then(|| {
-            let last_minute = UtcMs(self.day_bounds(last_day).1.0 - MS_PER_MINUTE);
             (
                 self.format_date_time_input(self.day_bounds(first_day).0),
-                self.format_date_time_input(last_minute),
+                self.format_date_time_input(self.last_minute_of(last_day)),
             )
         })
+    }
+
+    pub fn last_minute_of(&self, business_day: NaiveDate) -> UtcMs {
+        UtcMs(self.day_bounds(business_day).1.0 - MS_PER_MINUTE)
+    }
+
+    pub fn describe_business_day(&self, day: NaiveDate) -> (String, String) {
+        (
+            self.describe_on_twelve_hours(self.day_bounds(day).0),
+            self.describe_on_twelve_hours(self.last_minute_of(day)),
+        )
+    }
+
+    fn describe_on_twelve_hours(&self, at: UtcMs) -> String {
+        let minute_of_day = i64::from(self.minute_of_day(at));
+        let (hour, minute) = (
+            minute_of_day / MINUTES_PER_HOUR,
+            minute_of_day % MINUTES_PER_HOUR,
+        );
+        let half = if hour < HOURS_PER_HALF_DAY {
+            BEFORE_NOON_LABEL
+        } else {
+            AFTER_NOON_LABEL
+        };
+        let shown_hour = match hour % HOURS_PER_HALF_DAY {
+            0 => HOURS_PER_HALF_DAY,
+            hour => hour,
+        };
+        format!(
+            "{} {shown_hour}:{minute:02}:00 {half}",
+            self.local_date(at).format("%d/%m/%Y")
+        )
     }
 
     pub fn period_bounds(&self, kind: PeriodKind, at: UtcMs) -> (UtcMs, UtcMs) {
@@ -355,6 +389,29 @@ mod tests {
                 String::from("2026-12-01T08:00"),
                 String::from("2026-12-08T07:59")
             ))
+        );
+    }
+
+    fn describe_day_starting_at(day_start_min: u16) -> (String, String) {
+        LocalClock {
+            day_start_min,
+            ..LocalClock::default()
+        }
+        .describe_business_day(date(2026, 3, 1))
+    }
+
+    #[test]
+    fn a_business_day_reads_as_its_first_and_last_minute_on_a_12_hour_clock() {
+        assert_eq!(
+            [480, 0, 720, 780, 750].map(describe_day_starting_at),
+            [
+                ("01/03/2026 8:00:00 SA", "02/03/2026 7:59:00 SA"),
+                ("01/03/2026 12:00:00 SA", "01/03/2026 11:59:00 CH"),
+                ("01/03/2026 12:00:00 CH", "02/03/2026 11:59:00 SA"),
+                ("01/03/2026 1:00:00 CH", "02/03/2026 12:59:00 CH"),
+                ("01/03/2026 12:30:00 CH", "02/03/2026 12:29:00 CH"),
+            ]
+            .map(|(start, end)| (start.to_owned(), end.to_owned()))
         );
     }
 
