@@ -109,7 +109,7 @@ async fn post_bank_account(
                     record_id: account.id.to_string(),
                     description: format!(
                         "Thêm {ACCOUNT_LABEL} {}, {}, mức {}",
-                        name_account(&account),
+                        account.bank_and_number(),
                         account.account_name,
                         describe_limit(account.max_amount)
                     ),
@@ -180,7 +180,7 @@ async fn delete_bank_account(
                     action: actions::DATA_DELETE,
                     table_name: tables::TRANSFER_ACCOUNTS,
                     record_id: current.id.to_string(),
-                    description: format!("Xóa {ACCOUNT_LABEL} {}", name_account(&current)),
+                    description: format!("Xóa {ACCOUNT_LABEL} {}", current.bank_and_number()),
                 },
             )?;
             tx.commit()?;
@@ -245,10 +245,6 @@ fn require_free_limit(conn: &Connection, account: &BankAccount) -> ApiResult<()>
     Ok(())
 }
 
-fn name_account(account: &BankAccount) -> String {
-    format!("{} {}", account.bank_name, account.account_no)
-}
-
 fn describe_limit(max_amount: Option<Vnd>) -> String {
     max_amount.map_or_else(
         || String::from("không giới hạn"),
@@ -260,7 +256,7 @@ fn describe_account_change(current: &BankAccount, updated: &BankAccount) -> Stri
     let bank = |account: &BankAccount| format!("{} ({})", account.bank_name, account.bank_bin);
     describe_edit(
         ACCOUNT_LABEL,
-        &name_account(current),
+        &current.bank_and_number(),
         vec![
             (
                 bank(current) != bank(updated),

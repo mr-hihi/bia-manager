@@ -103,6 +103,10 @@ pub struct BankAccount {
 }
 
 impl BankAccount {
+    pub fn bank_and_number(&self) -> String {
+        format!("{} {}", self.bank_name, self.account_no)
+    }
+
     fn upper_limit(&self) -> Vnd {
         self.max_amount.unwrap_or(Vnd::MAX)
     }
@@ -380,6 +384,14 @@ mod tests {
     #[test]
     fn a_club_without_an_account_has_none_to_pick() {
         assert_eq!(picked_limits(&[]), [None; 4]);
+    }
+
+    #[test]
+    fn an_account_is_named_by_its_bank_and_number() {
+        assert_eq!(
+            accounts_up_to(&[None])[0].bank_and_number(),
+            "Vietcombank 0011001234567"
+        );
     }
 
     #[test]

@@ -79,12 +79,8 @@ fn form_to_bank_account(form: BankForm) -> Result<BankAccountForm, String> {
     })
 }
 
-fn name_account(account: &BankAccount) -> String {
-    format!("{} {}", account.bank_name, account.account_no)
-}
-
 fn describe_delete_question(account: &BankAccount) -> String {
-    format!("Xóa tài khoản {}?", name_account(account))
+    format!("Xóa tài khoản {}?", account.bank_and_number())
 }
 
 #[component]
@@ -153,7 +149,7 @@ fn BankAccountDirectory() -> impl IntoView {
                 api,
                 toast,
                 path: fill_path_id(paths::BANK_ACCOUNT, &account.id),
-                done_message: format!("Đã xóa tài khoản {}", name_account(&account)),
+                done_message: format!("Đã xóa tài khoản {}", account.bank_and_number()),
             },
             move || {
                 reload.try_run(());
