@@ -85,7 +85,7 @@ Shared data: director "Chủ quán"; cashiers "An" and "Bình" (role Thu Ngân);
   - Thu Ngân holds "Chấm công" (`NHANVIEN.CHAMCONG`), not "Xem giờ công" nor "Sửa giờ công"
   - Quản lý holds "Xem giờ công" (`NHANVIEN.GIOCONG.XEM`) and "Sửa giờ công" (`NHANVIEN.GIOCONG.SUA`), not "Chấm công"
   - Phục vụ and Lễ tân hold "Chấm công", neither of the other two
-  - Thu Ngân, Phục vụ and Lễ tân hold selling (`BANHANG.*` without "Xóa game" and without the bookings), "Kiểm kho: xem", "Kiểm kho: tạo phiếu" and "Chấm công"; Phục vụ and Lễ tân do not hold "Giảm giá thủ công", "Đổi giờ bắt đầu" and "Thanh toán không in"; the menu of the three shows only "Bán hàng", "Giao ca", "Chấm công", "Tồn kho" and "Kiểm kho"
+  - Thu Ngân, Phục vụ and Lễ tân hold selling (`BANHANG.*` without "Xóa game" and without the bookings), "Kiểm kho: xem", "Kiểm kho: tạo phiếu" and "Chấm công"; Phục vụ and Lễ tân do not hold "Giảm giá thủ công", "Đổi giờ bắt đầu" and "Thanh toán không in"; the menu of Thu Ngân and Lễ tân shows only "Bán hàng", "Giao ca", "Chấm công", "Phục vụ", "Tồn kho" and "Kiểm kho", the menu of Phục vụ the same without "Phục vụ"
 
 ### TC-SHA-09: A running club receives the permissions on upgrade
 - **App:** Counter PC, page "Phân quyền"
@@ -224,6 +224,24 @@ Waiters clock in and out on the counter PC, page "Phục vụ", with their own p
 - **Expected:**
   - API: all six answer 403 `forbidden`; the message to Lan is "Tài khoản Phục vụ không mở được mục này, hãy nhờ thu ngân mở giúp"
   - Chi has no row
+
+### TC-SHA-58: Clock a waiter in and out on the page "Phục vụ"
+- **App:** Counter PC, page "Phục vụ"
+- **Precondition:** An is logged in; Chi has no open row; the role Phục vụ holds "Chốt ca / thanh toán ca" and Lan has that role
+- **Steps:**
+  1. As An, open "Phục vụ" from the menu and click Chi's card
+  2. Click "Vào ca" with an empty password, then with a wrong one
+  3. Type Chi's password and click "Vào ca"
+  4. Click Chi's card again, type Chi's password and click "Ra về"
+  5. Log in as Lan, look at the menu, then open `/waiters` directly
+- **Expected:**
+  - Every waiter is one card with the name and "Đang làm từ HH:MM" or "Chưa vào ca"; with no waiter the page shows "Chưa có tài khoản nào có vai trò Phục vụ và quyền Chấm công"
+  - Step 1 opens a dialog titled with Chi's name, with an empty password field and the one button "Vào ca"
+  - Step 2 shows "Vui lòng nhập mật khẩu", then "Mật khẩu của phục vụ không đúng" in the dialog; the password field is empty after each try and each time the dialog opens
+  - Step 3 shows "Chi · Đã chấm giờ vào · HH:MM" and closes the dialog; Chi's card reads "Đang làm từ HH:MM" without a reload
+  - Step 4 offers only "Ra về" and shows "Chi · Đã chấm giờ về · …"; the card reads "Chưa vào ca" again; the app still works as An
+  - Step 5: the menu has no "Phục vụ"; the page shows "Tài khoản Phục vụ không mở được mục này, hãy nhờ thu ngân mở giúp" and no waiter
+- **Run:** manual — layout of the page
 
 ## Leave work
 

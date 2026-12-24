@@ -678,6 +678,10 @@ mod waiters_at_the_counter {
         }
         assert_eq!(statuses_of(&club, &chi).await, Vec::<String>::new());
     }
+
+    #[test]
+    #[ignore = "manual: layout of the page"]
+    fn tc_sha_58_clock_a_waiter_in_and_out_on_the_page_phuc_vu() {}
 }
 
 mod leave_work {

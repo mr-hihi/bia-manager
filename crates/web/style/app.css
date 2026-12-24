@@ -2367,6 +2367,22 @@ button {
   margin-top: var(--space-3);
 }
 
+.waiters-page .entity-list {
+  margin-top: var(--space-3);
+}
+
+.waiter-card {
+  width: 100%;
+  height: 100%;
+  color: inherit;
+  text-align: left;
+  cursor: pointer;
+}
+
+.waiter-card:hover {
+  box-shadow: var(--shadow-raised);
+}
+
 .clock-page .table-scroll,
 .attendance-page .table-scroll,
 .payroll-page .table-scroll {

@@ -53,6 +53,7 @@ use crate::pages::tables::TablesPage;
 use crate::pages::tax::TaxPage;
 use crate::pages::tax_groups::TaxGroupsPage;
 use crate::pages::tax_settings::TaxSettingsPage;
+use crate::pages::waiters::WaitersPage;
 use crate::shell::{Shell, provide_shell_layout};
 use crate::sync::SyncEngine;
 use crate::ui::{block_enter_key, provide_toast};
@@ -82,6 +83,7 @@ pub mod routes {
     pub const BILLS_TO_PARAM: &str = "to";
     pub const SHIFTS: &str = "/shifts";
     pub const CLOCK: &str = "/clock";
+    pub const WAITERS: &str = "/waiters";
     pub const ATTENDANCE: &str = "/attendance";
     pub const PAYROLL: &str = "/payroll";
     pub const AUDIT: &str = "/audit";
@@ -171,6 +173,7 @@ fn build_routes() -> StaticVec<AnyNestedRoute> {
         NestedRoute::new(path!("/inventory/stocktakes"), StocktakesPage).into_any_nested_route(),
         NestedRoute::new(path!("/shifts"), ShiftsPage).into_any_nested_route(),
         NestedRoute::new(path!("/clock"), ClockPage).into_any_nested_route(),
+        NestedRoute::new(path!("/waiters"), WaitersPage).into_any_nested_route(),
         NestedRoute::new(path!("/attendance"), AttendancePage).into_any_nested_route(),
         NestedRoute::new(path!("/payroll"), PayrollPage).into_any_nested_route(),
         NestedRoute::new(path!("/audit"), AuditPage).into_any_nested_route(),
@@ -341,6 +344,7 @@ mod tests {
                 routes::REPORTS_RETURNS,
                 routes::SHIFTS,
                 routes::CLOCK,
+                routes::WAITERS,
                 routes::ATTENDANCE,
                 routes::PAYROLL,
                 routes::AUDIT,
@@ -366,7 +370,7 @@ mod tests {
                 routes::INVENTORY_STOCKTAKES
             ]
             .map(is_routed),
-            [true; 36]
+            [true; 37]
         );
     }
 

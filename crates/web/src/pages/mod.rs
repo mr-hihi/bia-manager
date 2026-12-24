@@ -38,3 +38,4 @@ pub mod tables;
 pub mod tax;
 pub mod tax_groups;
 pub mod tax_settings;
+pub mod waiters;

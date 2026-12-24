@@ -21,7 +21,7 @@ use crate::sync::{use_sync, use_ticking_now};
 use crate::ui::{ConfirmDialog, RequirePerm, ToastKind, render_table, use_toast};
 
 const OWN_HEADERS: [&str; 5] = ["Ngày", "Giờ vào", "Giờ về", "Thời gian", "Trạng thái"];
-const NOT_WORKING_TEXT: &str = "Chưa vào ca";
+pub(super) const NOT_WORKING_TEXT: &str = "Chưa vào ca";
 const DRAWER_HOLDER_TEXT: &str =
     "Bạn đang giữ két. Giao ca hoặc kết thúc ngày làm việc để chấm giờ về.";
 const LEAVE_QUESTION: &str = "Chấm giờ về bây giờ?";
@@ -34,7 +34,7 @@ fn describe_time_seen_from(day: NaiveDate, at: UtcMs, clock: &LocalClock) -> Str
     }
 }
 
-fn describe_working_since(since: UtcMs, now: UtcMs, clock: &LocalClock) -> String {
+pub(super) fn describe_working_since(since: UtcMs, now: UtcMs, clock: &LocalClock) -> String {
     let time = describe_time_seen_from(clock.local_date(now), since, clock);
     format!("Đang làm từ {time}")
 }
@@ -55,11 +55,11 @@ fn own_row_to_cells(row: &AttendanceRow, clock: &LocalClock) -> Vec<String> {
     ]
 }
 
-fn describe_clock_in(row: &AttendanceRow, clock: &LocalClock) -> String {
+pub(super) fn describe_clock_in(row: &AttendanceRow, clock: &LocalClock) -> String {
     format!("Đã chấm giờ vào · {}", clock.local_hm(row.clock_in_at))
 }
 
-fn describe_clock_out(row: &AttendanceRow, _clock: &LocalClock) -> String {
+pub(super) fn describe_clock_out(row: &AttendanceRow, _clock: &LocalClock) -> String {
     format!(
         "Đã chấm giờ về · {}",
         describe_minutes(row.minutes.unwrap_or_default())
@@ -216,14 +216,14 @@ fn ClockCard(state: AttendanceNow, clock: LocalClock, reload: Callback<()>) -> i
 }
 
 #[cfg(test)]
-mod tests {
+pub(super) mod tests {
     use bia_core::attendance::{AttendanceStatus, WayIn, WayOut};
     use bia_core::ids::Id;
     use bia_core::testkit::local_time;
 
     use super::*;
 
-    fn row(clock_out_at: Option<UtcMs>, reason: Option<&str>) -> AttendanceRow {
+    pub fn row(clock_out_at: Option<UtcMs>, reason: Option<&str>) -> AttendanceRow {
         AttendanceRow {
             id: Id::from("att-1"),
             staff_id: Id::from("staff-1"),

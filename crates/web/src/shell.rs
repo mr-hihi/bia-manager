@@ -99,6 +99,13 @@ pub const NAV: &[NavItem] = &[
     },
     NavItem {
         group: NavGroup::Operate,
+        label: "Phục vụ",
+        href: routes::WAITERS,
+        perm: Some(perm::BANHANG_CHOTCA),
+        mobile: false,
+    },
+    NavItem {
+        group: NavGroup::Operate,
         label: "Giờ công",
         href: routes::ATTENDANCE,
         perm: Some(perm::NHANVIEN_GIOCONG_XEM),
@@ -335,9 +342,12 @@ fn filter_nav_by_perms(auth: &AuthCtx) -> Vec<NavItem> {
     })
 }
 
-/// The director's role holds every permission and is still never clocked.
+/// The director's role holds every permission and is still never clocked; the waiter role may close
+/// a shift and is still refused by the page where the counter clocks the waiters.
 fn is_nav_item_for(item: &NavItem, me: &Me) -> bool {
-    item.perm.is_none_or(|code| me.perms.has(code)) && (item.href != routes::CLOCK || me.is_clocked)
+    item.perm.is_none_or(|code| me.perms.has(code))
+        && (item.href != routes::CLOCK || me.is_clocked)
+        && (item.href != routes::WAITERS || !me.is_waiter)
 }
 
 fn is_path_under(path: &str, href: &str) -> bool {
@@ -637,22 +647,44 @@ mod tests {
         UtcMs(since_epoch.as_millis() as i64)
     }
 
+    fn nav_labels_for(me: &Me) -> Vec<&'static str> {
+        NAV.iter()
+            .filter(|item| is_nav_item_for(item, me))
+            .map(|item| item.label)
+            .collect()
+    }
+
     #[test]
     fn the_clock_page_is_offered_to_staff_who_are_clocked_and_not_to_the_director() {
-        let labels = |me: &Me| -> Vec<&'static str> {
-            NAV.iter()
-                .filter(|item| is_nav_item_for(item, me))
-                .map(|item| item.label)
-                .collect()
-        };
         let held = [perm::NHANVIEN_CHAMCONG, perm::NHANVIEN_GIOCONG_XEM];
         assert_eq!(
             [
-                labels(&me_with(&held[..1], true)),
-                labels(&me_with(&held, false)),
-                labels(&me_with(&[], false)),
+                nav_labels_for(&me_with(&held[..1], true)),
+                nav_labels_for(&me_with(&held, false)),
+                nav_labels_for(&me_with(&[], false)),
             ],
             [vec!["Chấm công"], vec!["Giờ công"], Vec::new()]
+        );
+    }
+
+    #[test]
+    fn the_waiter_page_is_offered_to_whoever_closes_a_shift_except_the_waiters() {
+        let cashier = me_with(&[perm::BANHANG_CHOTCA], true);
+        let waiter = Me {
+            is_waiter: true,
+            ..me_with(&[perm::BANHANG_CHOTCA], true)
+        };
+        assert_eq!(
+            [
+                nav_labels_for(&cashier),
+                nav_labels_for(&waiter),
+                nav_labels_for(&me_with(&[perm::NHANVIEN_CHAMCONG], true)),
+            ],
+            [
+                vec!["Giao ca", "Phục vụ"],
+                vec!["Giao ca"],
+                vec!["Chấm công"]
+            ]
         );
     }
 
