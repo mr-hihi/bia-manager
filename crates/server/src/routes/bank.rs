@@ -290,18 +290,13 @@ fn describe_account_change(current: &BankAccount, updated: &BankAccount) -> Stri
 
 #[cfg(test)]
 mod tests {
-    use axum::body::{Body, to_bytes};
-    use axum::extract::connect_info::MockConnectInfo;
-    use axum::http::header::{AUTHORIZATION, CONTENT_TYPE, HOST};
-    use axum::http::{Method, Request};
+    use axum::http::Method;
     use bia_core::sync::fill_path_id;
     use bia_core::testkit::ids;
-    use serde_json::{Value, json};
-    use tower::ServiceExt;
+    use serde_json::json;
 
     use super::*;
-    use crate::app::router;
-    use crate::app::test_support::open_state_with_token;
+    use crate::app::test_support::{open_state_with_token, send};
 
     fn typed_account() -> BankAccountForm {
         BankAccountForm {
@@ -321,31 +316,6 @@ mod tests {
             account_name: String::from("NGUYEN VAN A"),
             max_amount: Some(200_000),
         }
-    }
-
-    async fn send(
-        state: &AppState,
-        token: &str,
-        method: Method,
-        path: &str,
-        body: Option<Value>,
-    ) -> (StatusCode, Value) {
-        let request = Request::builder()
-            .method(method)
-            .uri(path)
-            .header(HOST, "localhost:8686")
-            .header(AUTHORIZATION, format!("Bearer {token}"))
-            .header(CONTENT_TYPE, "application/json")
-            .body(body.map_or_else(Body::empty, |json| Body::from(json.to_string())))
-            .unwrap();
-        let response = router(state.clone())
-            .layer(MockConnectInfo(SocketAddr::from(([127, 0, 0, 1], 50_000))))
-            .oneshot(request)
-            .await
-            .unwrap();
-        let status = response.status();
-        let body = to_bytes(response.into_body(), usize::MAX).await.unwrap();
-        (status, serde_json::from_slice(&body).unwrap_or_default())
     }
 
     fn problem_of(form: BankAccountForm) -> Option<String> {

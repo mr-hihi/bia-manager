@@ -9,16 +9,16 @@ use axum::http::{Method, StatusCode};
 use bia_core::bill::{BillDraft, compute_bill};
 use bia_core::catalog::Catalog;
 use bia_core::ids::{Id, UtcMs};
-use bia_core::ops::{Op, PayBill, PayMethod, ResumeTable};
+use bia_core::ops::{Op, PayMethod, ResumeTable};
 use bia_core::print::{BANKS, Bank};
-use bia_core::state::SalesState;
 use bia_core::sync::{fill_path_id, paths};
 use bia_core::testkit;
 use bia_server::clock;
 use bia_server::print::vietqr::vietqr_payload;
 use bia_server::qr::render_qr_svg;
 use common::club::{
-    CASHIER_ROLE, Club, Member, WAITER_ROLE, day_before_today, local_time_on, text,
+    CASHIER_ROLE, Club, Member, WAITER_ROLE, day_before_today, find_product_id, find_table_id,
+    local_time_on, text,
 };
 use serde_json::{Value, json};
 
@@ -45,24 +45,10 @@ impl Floor {
         let club = Club::open().await;
         let an = club.hire_and_sign_in("an", "An", CASHIER_ROLE).await;
         let catalog = club.state.catalog.read().await.clone();
-        let product_named = |name: &str| {
-            catalog
-                .products
-                .iter()
-                .find(|product| product.name == name)
-                .map(|product| product.id.to_string())
-                .unwrap()
-        };
-        let table_1 = catalog
-            .tables
-            .iter()
-            .find(|table| table.name == "Bàn 1")
-            .map(|table| table.id.to_string())
-            .unwrap();
         Floor {
-            table_1,
-            drink: product_named("Nước tăng lực"),
-            biscuit: product_named("Bánh quy"),
+            table_1: find_table_id(&catalog, "Bàn 1").to_string(),
+            drink: find_product_id(&catalog, "Nước tăng lực").to_string(),
+            biscuit: find_product_id(&catalog, "Bánh quy").to_string(),
             club,
             an,
             catalog,
@@ -139,10 +125,6 @@ impl Floor {
         self.club.get(paths::SNAPSHOT).await["state"].clone()
     }
 
-    async fn sales_state(&self) -> SalesState {
-        serde_json::from_value(self.sales().await).unwrap()
-    }
-
     async fn session(&self, session: &str) -> Value {
         self.sales().await["sessions"][session].clone()
     }
@@ -159,7 +141,7 @@ impl Floor {
     }
 
     async fn bill_draft(&self, at: UtcMs) -> BillDraft {
-        let state = self.sales_state().await;
+        let state = self.club.sales_state().await;
         compute_bill(&state.sessions[&Id::from(SESSION)].bill_input(&self.catalog, at))
     }
 
@@ -168,17 +150,9 @@ impl Floor {
     }
 
     async fn pay_by(&self, method: PayMethod, session: &str, at: UtcMs) -> Id {
-        let state = self.sales_state().await;
-        let Op::PayBill(cash_payment) = testkit::pay_cash(&state, &self.catalog, session, at)
-        else {
-            unreachable!("pay_cash builds a payment");
-        };
-        let result = self
-            .push(Op::PayBill(PayBill {
-                method,
-                ..cash_payment
-            }))
-            .await;
+        let state = self.club.sales_state().await;
+        let payment = testkit::pay_by(&state, &self.catalog, session, method, at);
+        let result = self.push(payment).await;
         assert_eq!(result["status"], "applied", "the payment gave {result}");
         testkit::bill_id(session, at)
     }

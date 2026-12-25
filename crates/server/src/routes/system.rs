@@ -222,45 +222,20 @@ fn describe_io_error(error: io::Error) -> ApiError {
 #[cfg(test)]
 mod tests {
     use std::fs;
-    use std::net::SocketAddr;
     use std::time::Duration;
 
-    use axum::body::{Body, to_bytes};
-    use axum::extract::connect_info::MockConnectInfo;
-    use axum::http::header::{AUTHORIZATION, CONTENT_TYPE, HOST};
-    use axum::http::{Method, Request, StatusCode};
+    use axum::http::{Method, StatusCode};
     use bia_core::ids::Id;
     use bia_core::testkit::ids;
+    use serde_json::{Value, json};
     use tokio::time::timeout;
-    use tower::ServiceExt;
 
     use super::*;
-    use crate::app::router;
-    use crate::app::test_support::{open_state_with_token, open_test_state};
+    use crate::app::test_support::{open_state_with_token, open_test_state, send};
     use crate::software_update::test_support::{NEWER_VERSION, serve_release, windows_program};
     use crate::store::catalog;
 
     const BACKUP_NAMES: [&str; 2] = ["bia-20261218.db", "bia-20261219.db"];
-
-    fn request(method: Method, path: &str, token: &str, body: &'static str) -> Request<Body> {
-        Request::builder()
-            .method(method)
-            .uri(path)
-            .header(HOST, "localhost:8686")
-            .header(AUTHORIZATION, format!("Bearer {token}"))
-            .header(CONTENT_TYPE, "application/json")
-            .body(Body::from(body))
-            .unwrap()
-    }
-
-    async fn send(state: &AppState, request: Request<Body>) -> (StatusCode, serde_json::Value) {
-        let app = router(state.clone())
-            .layer(MockConnectInfo(SocketAddr::from(([127, 0, 0, 1], 50_000))));
-        let response = app.oneshot(request).await.unwrap();
-        let status = response.status();
-        let body = to_bytes(response.into_body(), usize::MAX).await.unwrap();
-        (status, serde_json::from_slice(&body).unwrap_or_default())
-    }
 
     async fn director_info_with_two_backups() -> (StatusCode, SystemInfo, String) {
         let (dir, state, token) = open_state_with_token(ids::DIRECTOR).await;
@@ -269,8 +244,7 @@ mod tests {
         for name in BACKUP_NAMES {
             fs::write(backup_dir.join(name), name).unwrap();
         }
-        let (status, body) =
-            send(&state, request(Method::GET, paths::SYSTEM_INFO, &token, "")).await;
+        let (status, body) = send(&state, &token, Method::GET, paths::SYSTEM_INFO, None).await;
         (
             status,
             serde_json::from_value(body).unwrap(),
@@ -280,39 +254,16 @@ mod tests {
 
     async fn cashier_statuses() -> [StatusCode; 5] {
         let (_dir, state, token) = open_state_with_token(ids::CASHIER).await;
+        let status_of = async |method: Method, path: &str, body: Option<Value>| {
+            send(&state, &token, method, path, body).await.0
+        };
+        let autostart_off = json!({ "enabled": false });
         [
-            send(&state, request(Method::GET, paths::SYSTEM_INFO, &token, ""))
-                .await
-                .0,
-            send(
-                &state,
-                request(
-                    Method::PUT,
-                    paths::SYSTEM_AUTOSTART,
-                    &token,
-                    r#"{"enabled":false}"#,
-                ),
-            )
-            .await
-            .0,
-            send(
-                &state,
-                request(Method::POST, paths::SYSTEM_FIREWALL, &token, ""),
-            )
-            .await
-            .0,
-            send(
-                &state,
-                request(Method::POST, paths::SYSTEM_UPDATE, &token, ""),
-            )
-            .await
-            .0,
-            send(
-                &state,
-                request(Method::GET, paths::SYSTEM_LATEST_VERSION, &token, ""),
-            )
-            .await
-            .0,
+            status_of(Method::GET, paths::SYSTEM_INFO, None).await,
+            status_of(Method::PUT, paths::SYSTEM_AUTOSTART, Some(autostart_off)).await,
+            status_of(Method::POST, paths::SYSTEM_FIREWALL, None).await,
+            status_of(Method::POST, paths::SYSTEM_UPDATE, None).await,
+            status_of(Method::GET, paths::SYSTEM_LATEST_VERSION, None).await,
         ]
     }
 
@@ -359,11 +310,7 @@ mod tests {
     #[tokio::test]
     async fn letting_phones_in_is_refused_where_there_is_no_windows_firewall() {
         let (_dir, state, token) = open_state_with_token(ids::DIRECTOR).await;
-        let (status, body) = send(
-            &state,
-            request(Method::POST, paths::SYSTEM_FIREWALL, &token, ""),
-        )
-        .await;
+        let (status, body) = send(&state, &token, Method::POST, paths::SYSTEM_FIREWALL, None).await;
         assert_eq!(
             (status, body["code"].as_str().map(str::to_owned)),
             (
@@ -383,11 +330,7 @@ mod tests {
     #[tokio::test]
     async fn updating_is_refused_where_the_program_is_not_the_windows_one() {
         let (_dir, state, token) = open_state_with_token(ids::DIRECTOR).await;
-        let (status, body) = send(
-            &state,
-            request(Method::POST, paths::SYSTEM_UPDATE, &token, ""),
-        )
-        .await;
+        let (status, body) = send(&state, &token, Method::POST, paths::SYSTEM_UPDATE, None).await;
         assert_eq!(
             (status, body["code"].as_str()),
             (StatusCode::BAD_REQUEST, Some(codes::INVALID_INPUT))
@@ -408,13 +351,16 @@ mod tests {
             })
             .await
             .unwrap();
-        let info = send(&state, request(Method::GET, paths::SYSTEM_INFO, &token, "")).await;
-        let check = request(Method::GET, paths::SYSTEM_LATEST_VERSION, &token, "");
-        let update = request(Method::POST, paths::SYSTEM_UPDATE, &token, "");
-        assert_eq!(info.0, StatusCode::OK);
-        assert_eq!(info.1["can_update"], false);
-        assert_eq!(send(&state, check).await.0, StatusCode::FORBIDDEN);
-        assert_eq!(send(&state, update).await.0, StatusCode::FORBIDDEN);
+        let (status, info) = send(&state, &token, Method::GET, paths::SYSTEM_INFO, None).await;
+        assert_eq!(status, StatusCode::OK);
+        assert_eq!(info["can_update"], false);
+        for (method, path) in [
+            (Method::GET, paths::SYSTEM_LATEST_VERSION),
+            (Method::POST, paths::SYSTEM_UPDATE),
+        ] {
+            let (status, _) = send(&state, &token, method, path, None).await;
+            assert_eq!(status, StatusCode::FORBIDDEN, "{path}");
+        }
     }
 
     async fn update_from(reply: Vec<u8>, state: &AppState) -> ApiResult<SoftwareUpdate> {

@@ -277,6 +277,16 @@ pub fn add_items(catalog: &Catalog, session: &str, items: &[(&str, i32)], at: Ut
 }
 
 pub fn pay_cash(state: &SalesState, catalog: &Catalog, session: &str, at: UtcMs) -> Op {
+    pay_by(state, catalog, session, PayMethod::Cash, at)
+}
+
+pub fn pay_by(
+    state: &SalesState,
+    catalog: &Catalog,
+    session: &str,
+    method: PayMethod,
+    at: UtcMs,
+) -> Op {
     let draft = state
         .sessions
         .get(&Id::from(session))
@@ -285,7 +295,7 @@ pub fn pay_cash(state: &SalesState, catalog: &Catalog, session: &str, at: UtcMs)
     Op::PayBill(PayBill {
         session_id: Id::from(session),
         bill_id: bill_id(session, at),
-        method: PayMethod::Cash,
+        method,
         draft,
         provisional_code: String::new(),
         print: false,

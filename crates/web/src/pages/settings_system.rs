@@ -12,6 +12,7 @@ use leptos::task::spawn_local;
 
 use crate::api::{ApiClient, ApiError, use_api};
 use crate::app_update::reload_page;
+use crate::components::admin_form::InstantSwitch;
 use crate::components::data_dir::DataDirControl;
 use crate::components::data_transfer::DataTransfer;
 use crate::shell::{Banner, BannerKind};
@@ -355,52 +356,27 @@ fn UpdateControl(is_rolled_back: bool) -> impl IntoView {
 #[component]
 fn AutostartToggle(enabled: bool) -> impl IntoView {
     let api = use_api();
-    let toast = use_toast();
-    let is_enabled = RwSignal::new(enabled);
-    let is_saving = RwSignal::new(false);
-    let change = move |event: leptos::ev::Event| {
-        let wanted = event_target_checked(&event);
-        is_enabled.set(wanted);
-        is_saving.set(true);
-        spawn_local(async move {
-            let request = Autostart { enabled: wanted };
-            match api
-                .put::<_, Autostart>(paths::SYSTEM_AUTOSTART, &request)
-                .await
-            {
-                Ok(saved) => {
-                    is_enabled.set(saved.enabled);
-                    toast.show(
-                        String::from(if saved.enabled {
-                            "Đã bật tự chạy khi bật máy"
-                        } else {
-                            "Đã tắt tự chạy khi bật máy"
-                        }),
-                        ToastKind::Success,
-                    );
-                }
-                Err(error) => {
-                    is_enabled.set(!wanted);
-                    toast.show(
-                        format!("Không đổi được cài đặt tự chạy: {error}"),
-                        ToastKind::Error,
-                    );
-                }
-            }
-            is_saving.set(false);
-        });
+    let save = move |wanted| async move {
+        let request = Autostart { enabled: wanted };
+        let saved: Autostart = api.put(paths::SYSTEM_AUTOSTART, &request).await?;
+        Ok(saved.enabled)
+    };
+    let describe_saved = |is_on| {
+        if is_on {
+            "Đã bật tự chạy khi bật máy"
+        } else {
+            "Đã tắt tự chạy khi bật máy"
+        }
     };
     view! {
-        <label class="checkbox-field">
-            <input
-                type="checkbox"
-                name="autostart"
-                prop:checked=move || is_enabled.get()
-                disabled=move || is_saving.get()
-                on:change=change
-            />
-            <span>"Tự chạy khi bật máy"</span>
-        </label>
+        <InstantSwitch
+            label="Tự chạy khi bật máy"
+            name="autostart"
+            enabled
+            save
+            describe_saved
+            describe_error=|error| format!("Không đổi được cài đặt tự chạy: {error}")
+        />
     }
 }
 

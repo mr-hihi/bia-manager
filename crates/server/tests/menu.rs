@@ -7,7 +7,9 @@ use axum::http::header::CONTENT_TYPE;
 use axum::http::{Method, StatusCode};
 use bia_core::ids::Id;
 use bia_core::sync::{fill_path_id, paths};
-use common::club::{CASHIER_ROLE, Club, Download, MANAGER_ROLE, Member, day_before_today, text};
+use common::club::{
+    CASHIER_ROLE, Club, Download, MANAGER_ROLE, Member, day_before_today, find_product_id, text,
+};
 use serde_json::Value;
 
 const ADMIN_PHOTO: &str = "/api/admin/products/{id}/photo";
@@ -34,16 +36,8 @@ impl Menu {
         let club = Club::open().await;
         let manager = club.hire_and_sign_in("dung", "Dũng", MANAGER_ROLE).await;
         let an = club.hire_and_sign_in("an", "An", CASHIER_ROLE).await;
-        let drink = club
-            .state
-            .catalog
-            .read()
-            .await
-            .products
-            .iter()
-            .find(|product| product.name == "Nước tăng lực")
-            .map(|product| product.id.clone())
-            .unwrap();
+        let catalog = club.state.catalog.read().await.clone();
+        let drink = find_product_id(&catalog, "Nước tăng lực");
         Menu {
             club,
             manager,

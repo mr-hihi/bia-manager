@@ -5,20 +5,19 @@ use bia_core::print::{
     find_bank_by_bin,
 };
 use bia_core::sync::{fill_path_id, paths};
-use leptos::ev::{Event, SubmitEvent};
+use leptos::ev::SubmitEvent;
 use leptos::prelude::*;
-use leptos::task::spawn_local;
 
 use crate::api::use_api;
 use crate::components::admin_form::{
-    DeleteRequest, EditorFooter, EditorState, EntityPaths, RowActions, SaveRequest,
+    DeleteRequest, EditorFooter, EditorState, EntityPaths, InstantSwitch, RowActions, SaveRequest,
     delete_entity_then, parse_optional_vnd, save_entity_then,
 };
 use crate::components::load_state::{
     COUNTER_PC_OFF_TEXT, OnlineOnly, describe_counter_error, recheck_connection_when_lost,
     render_online_state,
 };
-use crate::ui::{ConfirmDialog, Field, RequirePerm, Sheet, ToastKind, use_toast};
+use crate::ui::{ConfirmDialog, Field, RequirePerm, Sheet, use_toast};
 
 const BANK_ACCOUNT_PATHS: EntityPaths = EntityPaths {
     collection: paths::BANK_ACCOUNTS,
@@ -236,45 +235,29 @@ fn BankAccountCard(
 #[component]
 fn ReceiptQrToggle(enabled: bool) -> impl IntoView {
     let api = use_api();
-    let toast = use_toast();
-    let is_enabled = RwSignal::new(enabled);
-    let is_saving = RwSignal::new(false);
-    let change = move |event: Event| {
-        let wanted = event_target_checked(&event);
-        is_enabled.set(wanted);
-        is_saving.set(true);
-        spawn_local(async move {
-            let choice = ReceiptQr {
-                qr_on_receipt: wanted,
-            };
-            match api.put::<_, ReceiptQr>(paths::BANK_SETTINGS, &choice).await {
-                Ok(_) => toast.show(
-                    String::from(if wanted {
-                        "Đã bật in QR trên mọi hóa đơn"
-                    } else {
-                        "Đã tắt in QR trên mọi hóa đơn"
-                    }),
-                    ToastKind::Success,
-                ),
-                Err(error) => {
-                    is_enabled.set(!wanted);
-                    toast.show(describe_counter_error(&error), ToastKind::Error);
-                }
-            }
-            is_saving.set(false);
-        });
+    let save = move |wanted| async move {
+        let choice = ReceiptQr {
+            qr_on_receipt: wanted,
+        };
+        let saved: ReceiptQr = api.put(paths::BANK_SETTINGS, &choice).await?;
+        Ok(saved.qr_on_receipt)
+    };
+    let describe_saved = |is_on| {
+        if is_on {
+            "Đã bật in QR trên mọi hóa đơn"
+        } else {
+            "Đã tắt in QR trên mọi hóa đơn"
+        }
     };
     view! {
-        <label class="checkbox-field">
-            <input
-                type="checkbox"
-                name="qr_on_receipt"
-                prop:checked=move || is_enabled.get()
-                disabled=move || is_saving.get()
-                on:change=change
-            />
-            <span>"In QR trên mọi hóa đơn (cả tiền mặt và phiếu tạm tính)"</span>
-        </label>
+        <InstantSwitch
+            label="In QR trên mọi hóa đơn (cả tiền mặt và phiếu tạm tính)"
+            name="qr_on_receipt"
+            enabled
+            save
+            describe_saved
+            describe_error=describe_counter_error
+        />
     }
 }
 

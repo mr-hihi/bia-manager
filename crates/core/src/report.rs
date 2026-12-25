@@ -2,12 +2,10 @@ use chrono::NaiveDate;
 use serde::{Deserialize, Serialize};
 
 use crate::bill_list::BillRow;
-use crate::clock::{LocalClock, Period, PeriodKind};
+use crate::clock::{DATE_FORMAT, LocalClock, Period, PeriodKind};
 use crate::ids::{Id, UtcMs};
 use crate::list::QueryString;
 use crate::money::{Vnd, format_vnd};
-
-const DATE_FORMAT: &str = "%d/%m/%Y";
 
 pub const MAX_PERIOD_OFFSET: i32 = 1_000;
 pub const REVENUE_PERIOD_KINDS: [PeriodKind; 3] =

@@ -320,14 +320,20 @@ async fn terminate_signal() {
 
 #[cfg(any(test, feature = "testkit"))]
 pub mod test_support {
-    use std::net::Ipv4Addr;
+    use std::net::{Ipv4Addr, SocketAddr};
 
+    use axum::body::{Body, to_bytes};
+    use axum::extract::connect_info::MockConnectInfo;
+    use axum::http::header::{AUTHORIZATION, CONTENT_TYPE, HOST};
+    use axum::http::{Method, Request, StatusCode};
+    use serde_json::Value;
     use tempfile::TempDir;
+    use tower::ServiceExt;
 
     use bia_core::ids::Id;
     use bia_core::testkit::sample_catalog;
 
-    use super::{AppState, open_state};
+    use super::{AppState, open_state, router};
     use crate::config::{Config, LanMode};
     use crate::seed::seed_on_first_start;
     use crate::store::staff;
@@ -380,6 +386,31 @@ pub mod test_support {
             .await
             .unwrap();
         (dir, state, token)
+    }
+
+    pub async fn send(
+        state: &AppState,
+        token: &str,
+        method: Method,
+        path: &str,
+        body: Option<Value>,
+    ) -> (StatusCode, Value) {
+        let request = Request::builder()
+            .method(method)
+            .uri(path)
+            .header(HOST, "localhost:8686")
+            .header(AUTHORIZATION, format!("Bearer {token}"))
+            .header(CONTENT_TYPE, "application/json")
+            .body(body.map_or_else(Body::empty, |json| Body::from(json.to_string())))
+            .unwrap();
+        let response = router(state.clone())
+            .layer(MockConnectInfo(SocketAddr::from(([127, 0, 0, 1], 50_000))))
+            .oneshot(request)
+            .await
+            .unwrap();
+        let status = response.status();
+        let bytes = to_bytes(response.into_body(), usize::MAX).await.unwrap();
+        (status, serde_json::from_slice(&bytes).unwrap_or_default())
     }
 }
 

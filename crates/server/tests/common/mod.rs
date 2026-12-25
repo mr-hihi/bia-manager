@@ -11,7 +11,7 @@ use axum::extract::connect_info::MockConnectInfo;
 use axum::http::header::{AUTHORIZATION, CONTENT_TYPE, HOST};
 use axum::http::{HeaderMap, Method, Request, StatusCode};
 use bia_core::ids::{Id, UtcMs};
-use bia_core::ops::{Op, PayBill, PayMethod};
+use bia_core::ops::{Op, PayMethod};
 use bia_core::state::SalesState;
 use bia_core::sync::paths;
 use bia_core::testkit::{self, ids, sample_catalog};
@@ -170,14 +170,7 @@ impl Shop {
     pub async fn pay_by(&self, session: &str, paid_at: UtcMs, method: PayMethod) -> Id {
         let catalog = sample_catalog();
         let state = self.sales_state().await;
-        let Op::PayBill(cash_payment) = testkit::pay_cash(&state, &catalog, session, paid_at)
-        else {
-            unreachable!("pay_cash builds a payment");
-        };
-        let payment = Op::PayBill(PayBill {
-            method,
-            ..cash_payment
-        });
+        let payment = testkit::pay_by(&state, &catalog, session, method, paid_at);
         self.push(SALE_DEVICE, vec![(ids::DIRECTOR, payment)]).await;
         testkit::bill_id(session, paid_at)
     }

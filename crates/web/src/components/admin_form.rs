@@ -1,13 +1,14 @@
 use bia_core::ids::Id;
 use bia_core::money::{MoneyTextProblem, Vnd, parse_vnd};
 use bia_core::sync::fill_path_id;
+use leptos::ev::Event;
 use leptos::prelude::*;
 use leptos::task::spawn_local;
 use serde::Serialize;
 use serde::de::IgnoredAny;
 
-use crate::api::ApiClient;
-use crate::ui::{Toast, ToastKind};
+use crate::api::{ApiClient, ApiError};
+use crate::ui::{Toast, ToastKind, use_toast};
 
 pub const RUNNING_SESSION_PRICE_NOTE: &str = "Bàn đang chơi giữ giá cũ tới khi tắt.";
 
@@ -189,6 +190,55 @@ pub fn Switch(label: &'static str, name: &'static str, checked: RwSignal<bool>) 
     view! {
         <label class="checkbox-field">
             <input type="checkbox" name=name bind:checked=checked />
+            <span>{label}</span>
+        </label>
+    }
+}
+
+#[component]
+pub fn InstantSwitch<S, F>(
+    label: &'static str,
+    name: &'static str,
+    enabled: bool,
+    save: S,
+    describe_saved: fn(bool) -> &'static str,
+    describe_error: fn(&ApiError) -> String,
+) -> impl IntoView
+where
+    S: Fn(bool) -> F + 'static,
+    F: Future<Output = Result<bool, ApiError>> + 'static,
+{
+    let toast = use_toast();
+    let is_enabled = RwSignal::new(enabled);
+    let is_saving = RwSignal::new(false);
+    let change = move |event: Event| {
+        let wanted = event_target_checked(&event);
+        is_enabled.set(wanted);
+        is_saving.set(true);
+        let saving = save(wanted);
+        spawn_local(async move {
+            match saving.await {
+                Ok(saved) => {
+                    is_enabled.set(saved);
+                    toast.show(describe_saved(saved).to_owned(), ToastKind::Success);
+                }
+                Err(error) => {
+                    is_enabled.set(!wanted);
+                    toast.show(describe_error(&error), ToastKind::Error);
+                }
+            }
+            is_saving.set(false);
+        });
+    };
+    view! {
+        <label class="checkbox-field">
+            <input
+                type="checkbox"
+                name=name
+                prop:checked=move || is_enabled.get()
+                disabled=move || is_saving.get()
+                on:change=change
+            />
             <span>{label}</span>
         </label>
     }

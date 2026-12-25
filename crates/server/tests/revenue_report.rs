@@ -11,15 +11,14 @@ use bia_core::clock::{Period, PeriodKind};
 use bia_core::ids::{Id, UtcMs};
 use bia_core::ops::{Op, SetDiscounts};
 use bia_core::report::{DayRow, RevenueReport};
-use bia_core::state::SalesState;
 use bia_core::sync::{fill_path_id, paths};
 use bia_core::testkit;
 use bia_server::clock;
 use bia_server::inventory::ensure_opening_on_start;
 use chrono::NaiveDate;
 use common::club::{
-    CASHIER_ROLE, Club, Download, MANAGER_ROLE, Member, XLSX_MIME, day_before_today, local_time_on,
-    text,
+    CASHIER_ROLE, Club, Download, MANAGER_ROLE, Member, XLSX_MIME, day_before_today,
+    find_product_id, find_table_id, local_time_on, text,
 };
 use serde_json::{Value, json};
 
@@ -69,25 +68,13 @@ impl Report {
         let manager = club.hire_and_sign_in("dung", "Dũng", MANAGER_ROLE).await;
         let an = club.hire_and_sign_in("an", "An", CASHIER_ROLE).await;
         let catalog = club.state.catalog.read().await.clone();
-        let table_1 = catalog
-            .tables
-            .iter()
-            .find(|table| table.name == "Bàn 1")
-            .map(|table| table.id.clone())
-            .unwrap();
-        let drink = catalog
-            .products
-            .iter()
-            .find(|product| product.name == "Nước tăng lực")
-            .map(|product| product.id.clone())
-            .unwrap();
         Report {
             club,
             manager,
             an,
+            table_1: find_table_id(&catalog, "Bàn 1"),
+            drink: find_product_id(&catalog, "Nước tăng lực"),
             catalog,
-            table_1,
-            drink,
         }
     }
 
@@ -113,8 +100,7 @@ impl Report {
         self.club
             .push([open, order].into_iter().chain(discounts).collect())
             .await;
-        let snapshot = self.club.get(paths::SNAPSHOT).await;
-        let state: SalesState = serde_json::from_value(snapshot["state"].clone()).unwrap();
+        let state = self.club.sales_state().await;
         let payment = testkit::pay_cash(&state, &self.catalog, sale.session, sale.paid_at);
         self.club.push(vec![payment]).await;
     }

@@ -9,9 +9,11 @@ use axum::extract::connect_info::MockConnectInfo;
 use axum::http::header::{AUTHORIZATION, CONTENT_TYPE, HOST};
 use axum::http::request::Builder;
 use axum::http::{HeaderMap, Method, Request, StatusCode};
+use bia_core::catalog::Catalog;
 use bia_core::clock::LocalClock;
 use bia_core::ids::{Id, UtcMs};
-use bia_core::ops::{Op, PayBill, PayMethod};
+use bia_core::ops::{Op, PayMethod};
+use bia_core::state::SalesState;
 use bia_core::sync::{fill_path_id, paths};
 use bia_core::testkit::{self, ids, sample_catalog};
 use bia_server::app::test_support::open_seeded_state;
@@ -187,6 +189,11 @@ impl Club {
         let (status, body) = self.as_director(Method::GET, path, None).await;
         assert_eq!(status, StatusCode::OK, "GET {path} answered {body}");
         body
+    }
+
+    pub async fn sales_state(&self) -> SalesState {
+        let snapshot = self.get(paths::SNAPSHOT).await;
+        serde_json::from_value(snapshot["state"].clone()).unwrap()
     }
 
     /// Creates the account without signing in, so the member has no attendance row yet.
@@ -403,14 +410,7 @@ impl Club {
             ),
         ];
         let state = testkit::state_after(played.clone());
-        let Op::PayBill(cash_payment) = testkit::pay_cash(&state, &catalog, session, paid_at)
-        else {
-            unreachable!("pay_cash builds a payment");
-        };
-        let payment = Op::PayBill(PayBill {
-            method,
-            ..cash_payment
-        });
+        let payment = testkit::pay_by(&state, &catalog, session, method, paid_at);
         self.push(played.into_iter().chain([payment]).collect())
             .await;
         let bill_id = testkit::bill_id(session, paid_at);
@@ -457,6 +457,24 @@ fn start_request(method: Method, path: &str, token: &str) -> Builder {
 
 pub fn text(value: &Value) -> String {
     value.as_str().unwrap().to_owned()
+}
+
+pub fn find_table_id(catalog: &Catalog, name: &str) -> Id {
+    catalog
+        .tables
+        .iter()
+        .find(|table| table.name == name)
+        .map(|table| table.id.clone())
+        .unwrap()
+}
+
+pub fn find_product_id(catalog: &Catalog, name: &str) -> Id {
+    catalog
+        .products
+        .iter()
+        .find(|product| product.name == name)
+        .map(|product| product.id.clone())
+        .unwrap()
 }
 
 /// Hours are counted from minute to minute, so a test that starts just before the next minute

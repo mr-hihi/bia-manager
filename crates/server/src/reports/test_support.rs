@@ -2,7 +2,7 @@ use bia_core::catalog::Catalog;
 use bia_core::clock::LocalClock;
 use bia_core::ids::{Id, UtcMs};
 use bia_core::money::Vnd;
-use bia_core::ops::{Op, PayBill, PayMethod, ReturnItem, SetDiscounts};
+use bia_core::ops::{Op, PayMethod, ReturnItem, SetDiscounts};
 use bia_core::state::{BillStatus, SalesState};
 use bia_core::sync::OpStatus;
 use bia_core::testkit::{self, ids, sample_catalog};
@@ -170,15 +170,13 @@ impl Ledger {
                 opened.plus_minutes(10 + position),
             );
         }
-        let Op::PayBill(cash_payment) =
-            testkit::pay_cash(&self.state, &self.catalog, sale.session, sale.paid_at)
-        else {
-            unreachable!("pay_cash builds a payment");
-        };
-        let payment = Op::PayBill(PayBill {
-            method: sale.method,
-            ..cash_payment
-        });
+        let payment = testkit::pay_by(
+            &self.state,
+            &self.catalog,
+            sale.session,
+            sale.method,
+            sale.paid_at,
+        );
         self.apply_as(sale.cashier, payment)
     }
 

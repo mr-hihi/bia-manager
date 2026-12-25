@@ -3,6 +3,8 @@ use serde::{Deserialize, Serialize};
 
 use crate::ids::UtcMs;
 
+pub(crate) const DATE_FORMAT: &str = "%d/%m/%Y";
+
 const MS_PER_MINUTE: i64 = 60_000;
 const MINUTES_PER_DAY: i64 = 1_440;
 const MINUTES_PER_HOUR: i64 = 60;
@@ -100,7 +102,7 @@ impl LocalClock {
     pub fn describe_date_time(&self, at: UtcMs) -> String {
         format!(
             "{} {}",
-            self.local_date(at).format("%d/%m/%Y"),
+            self.local_date(at).format(DATE_FORMAT),
             self.local_hm(at)
         )
     }
@@ -165,7 +167,7 @@ impl LocalClock {
         };
         format!(
             "{} {shown_hour}:{minute:02}:00 {half}",
-            self.local_date(at).format("%d/%m/%Y")
+            self.local_date(at).format(DATE_FORMAT)
         )
     }
 
